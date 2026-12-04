@@ -1,0 +1,292 @@
+# Minha Meta de Gastos — PWA
+
+## Publicar gratuitamente no GitHub Pages
+
+1. Entre em https://github.com e crie uma conta, se ainda não tiver.
+2. Clique em **New repository**.
+3. Dê um nome, por exemplo `minha-meta-gastos`, marque **Public** e crie o repositório.
+4. Dentro do repositório, clique em **Add file > Upload files**.
+5. Envie TODOS os arquivos desta pasta (incluindo `index.html`, `manifest.webmanifest`, `sw.js` e os dois ícones).
+6. Clique em **Commit changes**.
+7. Abra **Settings > Pages**.
+8. Em **Build and deployment**, escolha **Deploy from a branch**.
+9. Selecione a branch **main** e a pasta **/(root)**; clique em **Save**.
+10. Aguarde o GitHub publicar. O endereço será parecido com:
+    `https://SEU-USUARIO.github.io/minha-meta-gastos/`
+
+## Instalar no iPhone
+
+1. Abra o endereço publicado no Safari (não pelo app Arquivos).
+2. Toque em **Compartilhar**.
+3. Escolha **Adicionar à Tela de Início** e confirme.
+4. Abra pelo novo ícone.
+
+O app possui suporte a cache offline após a primeira abertura online. Os dados do controle ficam no armazenamento local do navegador/dispositivo. Não use navegação privada e não apague os dados do site. Para segurança, faça cópias periódicas dos dados se o controle for importante.
+
+Observação: não consigo publicar no seu GitHub sem acesso/ação da sua conta. Este pacote já está preparado para você enviar.
+
+{
+  "name": "Minha Meta de Gastos",
+  "short_name": "Minha Meta",
+  "description": "Controle de contas, vencimentos, metas diárias e recebimentos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#2458d3",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
+const CACHE = "minha-meta-gastos-v1";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+  self.skipWaiting();
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+  );
+  self.clients.claim();
+});
+self.addEventListener("fetch", event => {
+  if (event.request.method !== "GET") return;
+  event.respondWith(
+    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
+      const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(event.request, copy));
+      return response;
+    }).catch(() => caches.match("./index.html")))
+  );
+});
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2458d3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Minha Meta">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Minha Meta de Gastos</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:1050px;margin:auto}
+header{margin-bottom:22px}h1{margin:0 0 6px;font-size:clamp(1.7rem,4vw,2.3rem)}p{color:#647087;margin:5px 0}
+.panel,.stat{background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:18px;box-shadow:0 4px 18px #1720330a}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.stat span{display:block;color:#68748a;font-size:.86rem}.stat strong{display:block;font-size:1.5rem;margin-top:7px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.panel h2{font-size:1.12rem;margin:0 0 14px}
+form .fields{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
+label{display:block;font-size:.82rem;color:#566176;margin-bottom:5px}
+input{width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;font:inherit;background:#fff;color:#172033}
+button{border:0;border-radius:9px;padding:11px 15px;font:inherit;font-weight:650;cursor:pointer;background:#2458d3;color:#fff}
+button.secondary{background:#edf1f8;color:#25324a}button.danger{background:#fff0f0;color:#b42318;padding:7px 10px}
+form button{margin-top:12px}.hint{font-size:.83rem;color:#718096;line-height:1.45}
+.list{display:grid;gap:9px;margin-top:14px}.item{border:1px solid #e7ebf2;border-radius:11px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.item strong{display:block}.item small{color:#6b7588}.amount{font-weight:750}.paid{color:#13804a}.progress{height:8px;background:#edf0f5;border-radius:10px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:#2c9b68}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:150px}
+.notice{padding:12px;border-radius:10px;background:#f0f5ff;color:#284579;font-size:.9rem;margin-top:12px}
+.empty{color:#7a8495;text-align:center;padding:20px 8px;border:1px dashed #dce2ec;border-radius:10px}
+footer{margin-top:18px;color:#7b8494;font-size:.8rem}
+@media(max-width:760px){body{padding:14px}.stats{grid-template-columns:1fr}.grid{grid-template-columns:1fr}form .fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Minha meta de gastos</h1>
+  <p>Cadastre suas contas, acompanhe os vencimentos e veja quanto precisa ganhar por dia.</p>
+  <p><strong>Data de hoje:</strong> <span id="today"></span></p>
+  <p id="storageNotice" class="hint" role="status">Verificando armazenamento...</p>
+</header>
+
+<section class="stats">
+  <div class="stat"><span>Total que ainda falta pagar</span><strong id="remaining">R$ 0,00</strong></div>
+  <div class="stat"><span>Meta diária necessária</span><strong id="daily">R$ 0,00</strong></div>
+  <div class="stat"><span>Próximo vencimento</span><strong id="nextDue">—</strong></div>
+</section>
+
+<section class="panel" style="margin-bottom:16px">
+  <h2>Progresso para quitar as contas</h2>
+  <p class="hint">O gráfico mostra a redução do saldo total das dívidas conforme os recebimentos são registrados.</p>
+  <div id="progressChart" style="width:100%;min-height:190px;overflow:hidden"></div>
+</section>
+
+<div class="grid">
+<section class="panel">
+  <h2>Adicionar uma conta</h2>
+  <form id="expenseForm">
+    <div class="fields">
+      <div><label for="expenseName">Nome da conta</label><input id="expenseName" required maxlength="70" placeholder="Ex.: Aluguel"></div>
+      <div><label for="expenseAmount">Valor (R$)</label><input id="expenseAmount" required type="number" min="0.01" step="0.01" placeholder="0,00"></div>
+      <div><label for="expenseDate">Data limite</label><input id="expenseDate" required type="date"></div>
+    </div>
+    <button type="submit">Adicionar conta</button>
+  </form>
+  <div class="notice" id="dailyInfo">A meta diária é calculada separadamente para cada conta e depois somada.</div>
+  <h2 style="margin-top:22px">Suas contas</h2>
+  <div id="expenseList" class="list"></div>
+</section>
+
+<section class="panel">
+  <h2>Registrar dinheiro recebido</h2>
+  <p class="hint">Cada valor informado será usado automaticamente para quitar primeiro a conta com vencimento mais próximo. Quando ela zerar, o restante passa para a próxima.</p>
+  <form id="incomeForm">
+    <div class="row">
+      <input id="incomeAmount" type="number" min="0.01" step="0.01" required placeholder="Valor recebido (R$)">
+      <input id="incomeDate" type="date" required aria-label="Data do recebimento">
+      <button type="submit">Abater das contas</button>
+    </div>
+  </form>
+  <div class="notice" id="allocation">Os abatimentos aparecerão aqui.</div>
+  <h2 style="margin-top:22px">Ganhos por dia</h2>
+  <p class="hint">Veja quanto você recebeu em cada data. Ao registrar um valor, escolha o dia em que o dinheiro foi recebido.</p>
+  <div id="dailyIncomeSummary" class="list"></div>
+  <h2 style="margin-top:22px">Histórico de recebimentos</h2>
+  <div id="incomeList" class="list"></div>
+  <button id="resetBtn" class="secondary" style="margin-top:16px">Apagar todos os dados</button>
+</section>
+</div>
+<footer>Seus dados ficam salvos neste navegador. Use sempre o mesmo navegador e dispositivo para manter o acompanhamento.</footer>
+</div>
+<script>
+const KEY='meta_gastos_v1';
+let data={expenses:[],incomes:[]};
+let storageAvailable=true;
+const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const parseDate=s=>new Date(s+'T00:00:00');
+const todayDate=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const daysUntil=s=>Math.max(0,Math.ceil((parseDate(s)-todayDate())/86400000));
+const fmtDate=s=>parseDate(s).toLocaleDateString('pt-BR');
+function load(){
+ try{
+   const raw=window.localStorage.getItem(KEY);
+   if(raw){const x=JSON.parse(raw);if(x&&Array.isArray(x.expenses)&&Array.isArray(x.incomes))data=x;}
+ }catch(e){storageAvailable=false;}
+}
+function save(){
+ try{window.localStorage.setItem(KEY,JSON.stringify(data));storageAvailable=true;}
+ catch(e){storageAvailable=false;}
+ const el=document.getElementById('storageNotice');
+ if(el)el.textContent=storageAvailable
+   ? 'Seus dados estão sendo salvos neste navegador.'
+   : 'O Safari não permitiu salvar os dados neste modo de abertura. Os lançamentos funcionam enquanto esta página permanecer aberta, mas podem sumir ao fechá-la. Para salvar permanentemente, abra esta página por um endereço HTTPS.';
+}
+function ordered(){return [...data.expenses].sort((a,b)=>a.due.localeCompare(b.due)||a.created-b.created)}
+function remaining(e){return Math.max(0,Math.round((e.amount-e.paid)*100)/100)}
+function dailyGoal(){
+ const open=ordered().filter(e=>remaining(e)>0.004);
+ if(!open.length)return 0;
+ // Calcula cada conta separadamente: saldo restante dividido pelos dias até o vencimento.
+ // Depois soma as metas diárias individuais de todas as contas em aberto.
+ return open.reduce((sum,e)=>{
+   const days=Math.max(1,daysUntil(e.due));
+   return sum + remaining(e)/days;
+ },0);
+}
+function render(){
+ const status=document.getElementById('storageNotice');
+ if(status)status.textContent=storageAvailable
+   ? 'Seus dados estão sendo salvos neste navegador.'
+   : 'Aviso: o Safari bloqueou o salvamento neste modo. Os lançamentos ficam disponíveis apenas enquanto a página estiver aberta.';
+ const today=todayDate();document.getElementById('today').textContent=today.toLocaleDateString('pt-BR');
+ const open=ordered().filter(e=>remaining(e)>0.004),total=open.reduce((s,e)=>s+remaining(e),0);
+ document.getElementById('remaining').textContent=money(total);
+ document.getElementById('daily').textContent=money(dailyGoal());
+ document.getElementById('nextDue').textContent=open.length?fmtDate(open[0].due):'Tudo quitado';
+ const list=document.getElementById('expenseList');
+ if(!data.expenses.length)list.innerHTML='<div class="empty">Nenhuma conta cadastrada ainda.</div>';
+ else list.innerHTML=ordered().map(e=>{
+   const rem=remaining(e),pct=e.amount?Math.min(100,e.paid/e.amount*100):0;
+   const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<today;
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${fmtDate(e.due)} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):'Quitada'}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?'Quitada':money(rem)}</div><button class="danger" data-delete="${e.id}" style="margin-top:8px">Excluir</button></div></div>`;
+ }).join('');
+ const il=document.getElementById('incomeList');
+ il.innerHTML=data.incomes.length?data.incomes.slice().reverse().map(x=>`<div class="item"><div><strong>${money(x.amount)}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail)}</small></div></div>`).join(''):'<div class="empty">Nenhum recebimento registrado.</div>';
+ const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=(byDay[day]||0)+Number(x.amount||0)});
+ const days=Object.keys(byDay).sort();
+ document.getElementById('dailyIncomeSummary').innerHTML=days.length?days.slice().reverse().map(day=>`<div class="item"><div><strong>${fmtDate(day)}</strong><small>Total recebido no dia</small></div><div class="amount">${money(byDay[day])}</div></div>`).join(''):'<div class="empty">Seus ganhos diários aparecerão aqui.</div>';
+ drawProgressChart();
+ const info=open.length?`Para quitar todas as contas nos prazos, a meta diária calculada é ${money(dailyGoal())}. O cálculo divide o saldo de cada conta pelos dias restantes até o vencimento e soma essas metas diárias individuais.`:'Cadastre suas contas para calcular a meta diária.';
+ document.getElementById('dailyInfo').textContent=info;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('expenseForm').addEventListener('submit',ev=>{
+ ev.preventDefault();const name=document.getElementById('expenseName').value.trim(),amount=Math.round(Number(document.getElementById('expenseAmount').value)*100)/100,due=document.getElementById('expenseDate').value;
+ if(!name||!Number.isFinite(amount)||amount<=0||!due)return;
+ const id=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():String(Date.now()+Math.random());
+ data.expenses.push({id,name,amount,paid:0,due,created:Date.now()});
+ save();ev.target.reset();render();
+});
+document.getElementById('incomeForm').addEventListener('submit',ev=>{
+ ev.preventDefault();let amount=Math.round(Number(document.getElementById('incomeAmount').value)*100)/100;
+ if(!Number.isFinite(amount)||amount<=0)return;
+ let left=amount,alloc=[];
+ for(const e of ordered()){
+   let rem=remaining(e);if(rem<=0.004)continue;
+   let used=Math.min(left,rem);e.paid=Math.round((e.paid+used)*100)/100;left=Math.round((left-used)*100)/100;
+   alloc.push(`${e.name}: ${money(used)}`);if(left<=0.004)break;
+ }
+ const usedTotal=Math.round((amount-left)*100)/100;
+ const incomeDay=document.getElementById('incomeDate').value||new Date().toISOString().slice(0,10);
+ data.incomes.push({amount,day:incomeDay,date:new Date().toISOString(),detail:alloc.length?alloc.join(' · ')+(left>0.004?` · saldo não alocado: ${money(left)}`:''):'Nenhuma conta em aberto; valor não alocado.'});
+ save();document.getElementById('incomeAmount').value='';
+ document.getElementById('allocation').textContent=usedTotal>0?`Distribuição: ${alloc.join(' → ')}${left>0.004?` · Sobra sem conta: ${money(left)}`:''}`:'Não havia contas em aberto. O valor foi registrado, mas não abatido.';
+ render();
+});
+document.getElementById('expenseList').addEventListener('click',ev=>{
+ const id=ev.target.dataset.delete;if(!id)return;
+ if(confirm('Excluir esta conta e seu saldo?')){data.expenses=data.expenses.filter(e=>e.id!==id);save();render()}
+});
+document.getElementById('resetBtn').addEventListener('click',()=>{
+ if(confirm('Tem certeza de que deseja apagar todas as contas e recebimentos?')){data={expenses:[],incomes:[]};save();document.getElementById('allocation').textContent='Os abatimentos aparecerão aqui.';render()}
+});
+function drawProgressChart(){
+ const el=document.getElementById('progressChart');
+ const total=data.expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+ const paid=data.expenses.reduce((s,e)=>s+Math.min(Number(e.amount||0),Number(e.paid||0)),0);
+ const left=Math.max(0,total-paid);
+ const W=760,H=190,L=48,R=18,T=18,B=38;
+ if(!total){el.innerHTML='<div class="empty">Cadastre uma conta para acompanhar seu progresso.</div>';return}
+ const points=[{label:'Início',v:total}];
+ const sorted=data.incomes.slice().sort((a,b)=>(a.day||a.date||'').localeCompare(b.day||b.date||''));
+ let cumulative=0;
+ sorted.forEach(x=>{cumulative+=Math.min(Number(x.amount||0),Math.max(0,total-cumulative));points.push({label:x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR'),v:Math.max(0,total-cumulative)})});
+ if(points.length===1&&paid>0)points.push({label:'Agora',v:left});
+ const max=Math.max(total,1),x=i=>L+(W-L-R)*(points.length===1?1:i/(points.length-1)),y=v=>T+(H-T-B)*(1-v/max);
+ const poly=points.map((p,i)=>`${x(i)},${y(p.v)}`).join(' ');
+ const circles=points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#2458d3"><title>${esc(p.label)}: ${money(p.v)} restantes</title></circle>`).join('');
+ el.innerHTML=`<div style="display:flex;gap:20px;flex-wrap:wrap;margin:4px 0 10px"><span><strong>${money(paid)}</strong> <small>quitados</small></span><span><strong>${money(left)}</strong> <small>restantes</small></span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico do saldo de dívidas ao longo dos recebimentos" style="width:100%;height:auto;font-family:inherit"><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#dce2ec"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dce2ec"/><polyline points="${poly}" fill="none" stroke="#2458d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}<text x="4" y="${T+4}" font-size="11" fill="#718096">${money(total)}</text><text x="4" y="${H-B}" font-size="11" fill="#718096">R$ 0</text><text x="${L}" y="${H-10}" font-size="11" fill="#718096">${esc(points[0].label)}</text><text x="${W-R}" y="${H-10}" text-anchor="end" font-size="11" fill="#718096">${esc(points[points.length-1].label)}</text></svg>`;
+}
+document.getElementById('incomeDate').value=(()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)})();
+load();render();
+// Atualiza a contagem de dias automaticamente enquanto a página permanece aberta.
+setInterval(render,60000);
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => {
+      console.warn('Não foi possível ativar o modo offline:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>
