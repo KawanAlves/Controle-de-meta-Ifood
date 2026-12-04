@@ -1,0 +1,26 @@
+# Minha Meta de Gastos — PWA
+
+## Publicar gratuitamente no GitHub Pages
+
+1. Entre em https://github.com e crie uma conta, se ainda não tiver.
+2. Clique em **New repository**.
+3. Dê um nome, por exemplo `minha-meta-gastos`, marque **Public** e crie o repositório.
+4. Dentro do repositório, clique em **Add file > Upload files**.
+5. Envie TODOS os arquivos desta pasta (incluindo `index.html`, `manifest.webmanifest`, `sw.js` e os dois ícones).
+6. Clique em **Commit changes**.
+7. Abra **Settings > Pages**.
+8. Em **Build and deployment**, escolha **Deploy from a branch**.
+9. Selecione a branch **main** e a pasta **/(root)**; clique em **Save**.
+10. Aguarde o GitHub publicar. O endereço será parecido com:
+    `https://SEU-USUARIO.github.io/minha-meta-gastos/`
+
+## Instalar no iPhone
+
+1. Abra o endereço publicado no Safari (não pelo app Arquivos).
+2. Toque em **Compartilhar**.
+3. Escolha **Adicionar à Tela de Início** e confirme.
+4. Abra pelo novo ícone.
+
+O app possui suporte a cache offline após a primeira abertura online. Os dados do controle ficam no armazenamento local do navegador/dispositivo. Não use navegação privada e não apague os dados do site. Para segurança, faça cópias periódicas dos dados se o controle for importante.
+
+Observação: não consigo publicar no seu GitHub sem acesso/ação da sua conta. Este pacote já está preparado para você enviar.
