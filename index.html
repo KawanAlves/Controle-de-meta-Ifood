@@ -2,42 +2,45 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2458d3">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Minha Meta">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
 <title>Minha Meta de Gastos</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f4f6fb}
-*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:1050px;margin:auto}
-header{margin-bottom:22px}h1{margin:0 0 6px;font-size:clamp(1.7rem,4vw,2.3rem)}p{color:#647087;margin:5px 0}
-.panel,.stat{background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:18px;box-shadow:0 4px 18px #1720330a}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
-.stat span{display:block;color:#68748a;font-size:.86rem}.stat strong{display:block;font-size:1.5rem;margin-top:7px;overflow-wrap:anywhere}
-.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.panel h2{font-size:1.12rem;margin:0 0 14px}
-form .fields{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
+*{box-sizing:border-box}body{margin:0;padding:20px}.wrap{max-width:1100px;margin:auto}
+header{margin-bottom:18px}h1{margin:0 0 6px;font-size:clamp(1.7rem,4vw,2.3rem)}p{color:#647087;margin:5px 0}
+.panel,.stat{background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:17px;box-shadow:0 4px 18px #1720330a}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:17px 0}
+.stat span{display:block;color:#68748a;font-size:.82rem}.stat strong{display:block;font-size:1.35rem;margin-top:7px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}.tab{background:#e8edf7;color:#26344e}.tab.active{background:#2458d3;color:#fff}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:15px}.panel h2{font-size:1.1rem;margin:0 0 13px}
+.fields{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:9px}
 label{display:block;font-size:.82rem;color:#566176;margin-bottom:5px}
 input{width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;font:inherit;background:#fff;color:#172033}
-button{border:0;border-radius:9px;padding:11px 15px;font:inherit;font-weight:650;cursor:pointer;background:#2458d3;color:#fff}
-button.secondary{background:#edf1f8;color:#25324a}button.danger{background:#fff0f0;color:#b42318;padding:7px 10px}
-form button{margin-top:12px}.hint{font-size:.83rem;color:#718096;line-height:1.45}
-.list{display:grid;gap:9px;margin-top:14px}.item{border:1px solid #e7ebf2;border-radius:11px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
-.item strong{display:block}.item small{color:#6b7588}.amount{font-weight:750}.paid{color:#13804a}.progress{height:8px;background:#edf0f5;border-radius:10px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:#2c9b68}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:150px}
-.notice{padding:12px;border-radius:10px;background:#f0f5ff;color:#284579;font-size:.9rem;margin-top:12px}
+button{border:0;border-radius:9px;padding:10px 13px;font:inherit;font-weight:650;cursor:pointer;background:#2458d3;color:#fff}
+button.secondary{background:#edf1f8;color:#25324a}button.danger{background:#fff0f0;color:#b42318;padding:7px 9px}button.move{padding:6px 9px;background:#edf1f8;color:#25324a}
+form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.45}
+.list{display:grid;gap:9px;margin-top:13px}.item{border:1px solid #e7ebf2;border-radius:11px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center}
+.item strong{display:block}.item small{display:block;color:#6b7588;margin-top:3px}.amount{font-weight:750}.paid{color:#13804a}.progress{height:8px;background:#edf0f5;border-radius:10px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:#2c9b68}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row .field{flex:1;min-width:120px}.row input{min-width:0}
+.notice{padding:12px;border-radius:10px;background:#f0f5ff;color:#284579;font-size:.9rem;margin-top:12px;line-height:1.45}
 .empty{color:#7a8495;text-align:center;padding:20px 8px;border:1px dashed #dce2ec;border-radius:10px}
-footer{margin-top:18px;color:#7b8494;font-size:.8rem}
-@media(max-width:760px){body{padding:14px}.stats{grid-template-columns:1fr}.grid{grid-template-columns:1fr}form .fields{grid-template-columns:1fr}}
+.item-actions{display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:7px}
+.substats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.substat{background:#f7f9fc;border:1px solid #e8edf4;border-radius:11px;padding:12px}.substat span{display:block;font-size:.78rem;color:#69758a}.substat strong{display:block;font-size:1.1rem;margin-top:5px}
+.hidden{display:none!important}.section-gap{margin-top:20px}footer{margin-top:18px;color:#7b8494;font-size:.8rem}
+@media(max-width:780px){body{padding:13px}.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.substats{grid-template-columns:1fr}.row .field{min-width:100%}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <h1>Minha meta de gastos</h1>
-  <p>Cadastre suas contas, acompanhe os vencimentos e veja quanto precisa ganhar por dia.</p>
+  <p>Organize suas contas, registre ganhos e acompanhe o resultado das entregas.</p>
   <p><strong>Data de hoje:</strong> <span id="today"></span></p>
   <p id="storageNotice" class="hint" role="status">Verificando armazenamento...</p>
 </header>
@@ -45,174 +48,339 @@ footer{margin-top:18px;color:#7b8494;font-size:.8rem}
 <section class="stats">
   <div class="stat"><span>Total que ainda falta pagar</span><strong id="remaining">R$ 0,00</strong></div>
   <div class="stat"><span>Meta diária necessária</span><strong id="daily">R$ 0,00</strong></div>
+  <div class="stat"><span>Ganhos líquidos registrados</span><strong id="netGains">R$ 0,00</strong></div>
   <div class="stat"><span>Próximo vencimento</span><strong id="nextDue">—</strong></div>
 </section>
 
-<section class="panel" style="margin-bottom:16px">
-  <h2>Progresso para quitar as contas</h2>
-  <p class="hint">O gráfico mostra a redução do saldo total das dívidas conforme os recebimentos são registrados.</p>
-  <div id="progressChart" style="width:100%;min-height:190px;overflow:hidden"></div>
-</section>
+<nav class="tabs" aria-label="Seções do aplicativo">
+  <button class="tab active" data-tab="accountsTab">Contas e ganhos</button>
+  <button class="tab" data-tab="workTab">Jornada de entregas</button>
+</nav>
 
-<div class="grid">
-<section class="panel">
-  <h2>Adicionar uma conta</h2>
-  <form id="expenseForm">
-    <div class="fields">
-      <div><label for="expenseName">Nome da conta</label><input id="expenseName" required maxlength="70" placeholder="Ex.: Aluguel"></div>
-      <div><label for="expenseAmount">Valor (R$)</label><input id="expenseAmount" required type="number" min="0.01" step="0.01" placeholder="0,00"></div>
-      <div><label for="expenseDate">Data limite</label><input id="expenseDate" required type="date"></div>
-    </div>
-    <button type="submit">Adicionar conta</button>
-  </form>
-  <div class="notice" id="dailyInfo">A meta diária é calculada separadamente para cada conta e depois somada.</div>
-  <h2 style="margin-top:22px">Suas contas</h2>
-  <div id="expenseList" class="list"></div>
-</section>
+<main id="accountsTab">
+  <section class="panel" style="margin-bottom:15px">
+    <h2>Progresso para quitar as contas</h2>
+    <p class="hint">Os recebimentos positivos abatem as contas na ordem definida por você. Débitos únicos já pagos reduzem os ganhos líquidos, mas não aumentam o saldo pendente.</p>
+    <div id="progressChart" style="width:100%;min-height:180px;overflow:hidden"></div>
+  </section>
 
-<section class="panel">
-  <h2>Registrar dinheiro recebido</h2>
-  <p class="hint">Cada valor informado será usado automaticamente para quitar primeiro a conta com vencimento mais próximo. Quando ela zerar, o restante passa para a próxima.</p>
-  <form id="incomeForm">
-    <div class="row">
-      <input id="incomeAmount" type="number" min="0.01" step="0.01" required placeholder="Valor recebido (R$)">
-      <input id="incomeDate" type="date" required aria-label="Data do recebimento">
-      <button type="submit">Abater das contas</button>
+  <div class="grid">
+    <section class="panel">
+      <h2>Adicionar uma conta</h2>
+      <form id="expenseForm">
+        <div class="fields">
+          <div><label for="expenseName">Nome da conta</label><input id="expenseName" required maxlength="70" placeholder="Ex.: Aluguel"></div>
+          <div><label for="expenseAmount">Valor (R$)</label><input id="expenseAmount" required type="number" min="0.01" step="0.01" placeholder="0,00"></div>
+          <div><label for="expenseDate">Data limite</label><input id="expenseDate" required type="date"></div>
+        </div>
+        <button type="submit">Adicionar conta</button>
+      </form>
+      <div class="notice" id="dailyInfo">A meta diária é calculada separadamente para cada conta e depois somada.</div>
+      <h2 class="section-gap">Suas contas — ordem de prioridade</h2>
+      <p class="hint">Use as setas para mudar a prioridade. Os próximos ganhos serão distribuídos seguindo esta ordem.</p>
+      <div id="expenseList" class="list"></div>
+      <h2 class="section-gap">Débitos únicos</h2>
+      <p class="hint">São valores negativos já pagos, lançados no registro de ganhos. Eles reduzem os ganhos líquidos, mas não entram nas contas a pagar nem na meta diária.</p>
+      <div id="debitList" class="list"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Registrar ganho ou débito</h2>
+      <p class="hint">Informe um valor positivo para registrar um ganho. Informe um valor negativo (por exemplo, -160) para registrar um débito único já pago. Ele será descontado dos ganhos líquidos, sem criar uma conta a pagar.</p>
+      <form id="incomeForm">
+        <div class="row">
+          <div class="field"><label for="incomeAmount">Valor (R$)</label><input id="incomeAmount" type="number" step="0.01" required placeholder="Ex.: 180 ou -160"></div>
+          <div class="field"><label for="incomeDate">Data</label><input id="incomeDate" type="date" required></div>
+        </div>
+        <button type="submit">Registrar lançamento</button>
+      </form>
+      <div class="notice" id="allocation" aria-live="polite">Os abatimentos ou débitos aparecerão aqui.</div>
+      <h2 class="section-gap">Ganhos líquidos por dia</h2>
+      <p class="hint">O total diário soma os ganhos e subtrai os débitos já pagos lançados na mesma data.</p>
+      <div id="dailyIncomeSummary" class="list"></div>
+      <h2 class="section-gap">Histórico de lançamentos</h2>
+      <p class="hint">Você pode excluir um lançamento individualmente. Ao excluir um ganho, o abatimento correspondente será desfeito.</p>
+      <div id="incomeList" class="list"></div>
+      <button id="resetBtn" class="secondary" style="margin-top:16px">Apagar todos os dados</button>
+    </section>
+  </div>
+</main>
+
+<main id="workTab" class="hidden">
+  <section class="panel">
+    <h2>Jornada de entregas</h2>
+    <p class="hint">Registre o horário em que começou e terminou. Esta aba é separada das contas para você acompanhar suas horas e seu rendimento por hora.</p>
+    <form id="workForm">
+      <div class="fields">
+        <div><label for="workDate">Dia trabalhado</label><input id="workDate" type="date" required></div>
+        <div><label for="workStart">Horário de início</label><input id="workStart" type="time" required></div>
+        <div><label for="workEnd">Horário de término</label><input id="workEnd" type="time" required></div>
+      </div>
+      <button type="submit">Salvar jornada</button>
+    </form>
+    <div class="notice">Se terminar depois da meia-noite, informe o horário final normalmente. O aplicativo entende que a jornada terminou no dia seguinte.</div>
+    <div class="substats">
+      <div class="substat"><span>Total de horas registradas</span><strong id="totalHours">0h</strong></div>
+      <div class="substat"><span>Ganhos líquidos</span><strong id="workNet">R$ 0,00</strong></div>
+      <div class="substat"><span>Média por hora trabalhada</span><strong id="hourlyRate">R$ 0,00/h</strong></div>
     </div>
-  </form>
-  <div class="notice" id="allocation">Os abatimentos aparecerão aqui.</div>
-  <h2 style="margin-top:22px">Ganhos por dia</h2>
-  <p class="hint">Veja quanto você recebeu em cada data. Ao registrar um valor, escolha o dia em que o dinheiro foi recebido.</p>
-  <div id="dailyIncomeSummary" class="list"></div>
-  <h2 style="margin-top:22px">Histórico de recebimentos</h2>
-  <div id="incomeList" class="list"></div>
-  <button id="resetBtn" class="secondary" style="margin-top:16px">Apagar todos os dados</button>
-</section>
+    <h2 class="section-gap">Rendimento por dia</h2>
+    <p class="hint">O valor por hora é calculado dividindo os ganhos líquidos daquele dia pelas horas de jornada registradas na mesma data.</p>
+    <div id="workDailySummary" class="list"></div>
+    <h2 class="section-gap">Histórico de jornadas</h2>
+    <div id="workList" class="list"></div>
+  </section>
+</main>
+
+<footer>Seus dados ficam salvos localmente neste navegador/dispositivo. Não limpe os dados do site sem antes fazer um backup.</footer>
 </div>
-<footer>Seus dados ficam salvos neste navegador. Use sempre o mesmo navegador e dispositivo para manter o acompanhamento.</footer>
-</div>
+
 <script>
 const KEY='meta_gastos_v1';
-let data={expenses:[],incomes:[]};
+let data={expenses:[],incomes:[],workSessions:[]};
 let storageAvailable=true;
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const parseDate=s=>new Date(s+'T00:00:00');
 const todayDate=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const daysUntil=s=>Math.max(0,Math.ceil((parseDate(s)-todayDate())/86400000));
 const fmtDate=s=>parseDate(s).toLocaleDateString('pt-BR');
+const uid=()=>((window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():String(Date.now()+Math.random()));
+const round=n=>Math.round((Number(n)||0)*100)/100;
 function load(){
  try{
    const raw=window.localStorage.getItem(KEY);
-   if(raw){const x=JSON.parse(raw);if(x&&Array.isArray(x.expenses)&&Array.isArray(x.incomes))data=x;}
+   if(raw){
+     const x=JSON.parse(raw);
+     if(x&&Array.isArray(x.expenses)&&Array.isArray(x.incomes)){
+       data={...data,...x};
+       if(!Array.isArray(data.workSessions))data.workSessions=[];
+       // Mantém a ordem antiga por vencimento na primeira abertura desta versão.
+       if(data.expenses.some(e=>!Number.isFinite(Number(e.order)))){
+         [...data.expenses].sort((a,b)=>(a.due||'').localeCompare(b.due||'')||(a.created||0)-(b.created||0))
+           .forEach((e,i)=>{if(!Number.isFinite(Number(e.order)))e.order=i});
+       }
+       // Dá identificadores aos recebimentos da versão anterior e recupera, quando possível,
+       // os abatimentos descritos no histórico antigo para permitir exclusão individual correta.
+       const alreadyAssigned={};
+       data.incomes.forEach(x=>{
+         if(!x.id)x.id=uid();
+         if(Number(x.amount)<0)x.type='debit';
+         if(!x.type)x.type='income';
+         if(Number(x.amount)>0&&!Array.isArray(x.allocations)&&typeof x.detail==='string'){
+           const recovered=[];
+           x.detail.split(' · ').forEach(part=>{
+             const m=part.match(/^(.*): R\$\s*([\d.]+,\d{2})$/);
+             if(!m)return;
+             const name=m[1],value=round(Number(m[2].replace(/\./g,'').replace(',','.')));
+             const candidate=data.expenses.find(e=>e.name===name&&Number(e.paid||0)-(alreadyAssigned[e.id]||0)>=value-0.004);
+             if(candidate&&value>0){recovered.push({expenseId:candidate.id,amount:value});alreadyAssigned[candidate.id]=(alreadyAssigned[candidate.id]||0)+value;}
+           });
+           if(recovered.length)x.allocations=recovered;
+         }
+       });
+       // Na versão anterior, um débito negativo também criava uma conta artificial.
+       // Remove apenas essas contas artificiais: o lançamento negativo permanece no histórico
+       // e continua abatendo o total líquido de ganhos, sem afetar a meta de pagamento.
+       const oldDebitExpenseIds=new Set(data.expenses.filter(e=>e.kind==='unique-debit').map(e=>e.id));
+       data.expenses=data.expenses.filter(e=>e.kind!=='unique-debit');
+       data.incomes.forEach(x=>{
+         if(Number(x.amount)<0){
+           delete x.expenseId;
+           x.type='debit';
+           x.detail='Débito único já pago — descontado dos ganhos líquidos';
+         }
+         if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>!oldDebitExpenseIds.has(a.expenseId));
+       });
+     }
+   }
  }catch(e){storageAvailable=false;}
 }
 function save(){
  try{window.localStorage.setItem(KEY,JSON.stringify(data));storageAvailable=true;}
  catch(e){storageAvailable=false;}
  const el=document.getElementById('storageNotice');
- if(el)el.textContent=storageAvailable
-   ? 'Seus dados estão sendo salvos neste navegador.'
-   : 'O Safari não permitiu salvar os dados neste modo de abertura. Os lançamentos funcionam enquanto esta página permanecer aberta, mas podem sumir ao fechá-la. Para salvar permanentemente, abra esta página por um endereço HTTPS.';
+ if(el)el.textContent=storageAvailable?'Seus dados estão sendo salvos neste navegador.':'O navegador não permitiu salvar os dados. Abra o aplicativo pelo endereço HTTPS e tente novamente.';
 }
-function ordered(){return [...data.expenses].sort((a,b)=>a.due.localeCompare(b.due)||a.created-b.created)}
-function remaining(e){return Math.max(0,Math.round((e.amount-e.paid)*100)/100)}
+function ordered(){return [...data.expenses].sort((a,b)=>(a.kind==='unique-debit'?1:0)-(b.kind==='unique-debit'?1:0)||(Number(a.order??0)-Number(b.order??0))||(a.created||0)-(b.created||0))}
+function remaining(e){return Math.max(0,round(Number(e.amount)-Number(e.paid||0)))}
 function dailyGoal(){
  const open=ordered().filter(e=>remaining(e)>0.004);
  if(!open.length)return 0;
- // Calcula cada conta separadamente: saldo restante dividido pelos dias até o vencimento.
- // Depois soma as metas diárias individuais de todas as contas em aberto.
- return open.reduce((sum,e)=>{
-   const days=Math.max(1,daysUntil(e.due));
-   return sum + remaining(e)/days;
- },0);
+ return open.reduce((sum,e)=>sum+remaining(e)/Math.max(1,daysUntil(e.due)),0);
 }
+function netGains(){return round(data.incomes.reduce((s,x)=>s+Number(x.amount||0),0))}
 function render(){
- const status=document.getElementById('storageNotice');
- if(status)status.textContent=storageAvailable
-   ? 'Seus dados estão sendo salvos neste navegador.'
-   : 'Aviso: o Safari bloqueou o salvamento neste modo. Os lançamentos ficam disponíveis apenas enquanto a página estiver aberta.';
+ document.getElementById('storageNotice').textContent=storageAvailable?'Seus dados estão sendo salvos neste navegador.':'Aviso: o navegador bloqueou o salvamento. Abra pelo endereço HTTPS.';
  const today=todayDate();document.getElementById('today').textContent=today.toLocaleDateString('pt-BR');
- const open=ordered().filter(e=>remaining(e)>0.004),total=open.reduce((s,e)=>s+remaining(e),0);
+ const open=ordered().filter(e=>remaining(e)>0.004),total=round(open.reduce((s,e)=>s+remaining(e),0));
  document.getElementById('remaining').textContent=money(total);
  document.getElementById('daily').textContent=money(dailyGoal());
- document.getElementById('nextDue').textContent=open.length?fmtDate(open[0].due):'Tudo quitado';
- const list=document.getElementById('expenseList');
- if(!data.expenses.length)list.innerHTML='<div class="empty">Nenhuma conta cadastrada ainda.</div>';
- else list.innerHTML=ordered().map(e=>{
-   const rem=remaining(e),pct=e.amount?Math.min(100,e.paid/e.amount*100):0;
-   const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<today;
-   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${fmtDate(e.due)} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):'Quitada'}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?'Quitada':money(rem)}</div><button class="danger" data-delete="${e.id}" style="margin-top:8px">Excluir</button></div></div>`;
- }).join('');
- const il=document.getElementById('incomeList');
- il.innerHTML=data.incomes.length?data.incomes.slice().reverse().map(x=>`<div class="item"><div><strong>${money(x.amount)}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail)}</small></div></div>`).join(''):'<div class="empty">Nenhum recebimento registrado.</div>';
- const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=(byDay[day]||0)+Number(x.amount||0)});
- const days=Object.keys(byDay).sort();
- document.getElementById('dailyIncomeSummary').innerHTML=days.length?days.slice().reverse().map(day=>`<div class="item"><div><strong>${fmtDate(day)}</strong><small>Total recebido no dia</small></div><div class="amount">${money(byDay[day])}</div></div>`).join(''):'<div class="empty">Seus ganhos diários aparecerão aqui.</div>';
- drawProgressChart();
- const info=open.length?`Para quitar todas as contas nos prazos, a meta diária calculada é ${money(dailyGoal())}. O cálculo divide o saldo de cada conta pelos dias restantes até o vencimento e soma essas metas diárias individuais.`:'Cadastre suas contas para calcular a meta diária.';
+ document.getElementById('netGains').textContent=money(netGains());
+ const dueOpen=open.filter(e=>e.due).sort((a,b)=>a.due.localeCompare(b.due));
+ document.getElementById('nextDue').textContent=dueOpen.length?fmtDate(dueOpen[0].due):'Tudo quitado';
+ renderExpenses();renderDebits();renderIncomes();renderWork();drawProgressChart();
+ const info=open.length?`A meta diária estimada é ${money(dailyGoal())}. Ela soma o saldo de cada conta dividido pelos dias restantes até o vencimento.`:'Cadastre suas contas para calcular a meta diária.';
  document.getElementById('dailyInfo').textContent=info;
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderExpenses(){
+ const list=document.getElementById('expenseList'),all=ordered().filter(e=>e.kind!=='unique-debit');
+ if(!all.length){list.innerHTML='<div class="empty">Nenhuma conta cadastrada ainda.</div>';return}
+ list.innerHTML=all.map(e=>{
+   const rem=remaining(e),pct=e.amount?Math.min(100,Number(e.paid||0)/e.amount*100):0;
+   const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<todayDate();
+   const regular=ordered().filter(x=>x.kind!=='unique-debit'),idx=regular.findIndex(x=>x.id===e.id);
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):'Quitada'}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?'Quitada':money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
+ }).join('');
+}
+function renderDebits(){
+ const list=document.getElementById('debitList');
+ const debits=data.incomes.filter(x=>Number(x.amount)<0).slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||''));
+ list.innerHTML=debits.length?debits.map(x=>`<div class="item"><div><strong>Débito único — já pago</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR')}</small><small>Descontado dos ganhos líquidos; não gera saldo a pagar</small></div><div class="amount">${money(Math.abs(Number(x.amount)))}</div></div>`).join(''):'<div class="empty">Nenhum débito único registrado.</div>';
+}
+function renderIncomes(){
+ const il=document.getElementById('incomeList');
+ il.innerHTML=data.incomes.length?data.incomes.slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||'')).map(x=>{
+   const positive=Number(x.amount)>=0;
+   return `<div class="item"><div><strong class="${positive?'paid':''}">${positive?'+':'−'}${money(Math.abs(Number(x.amount)))}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail|| (positive?'Ganho registrado':'Débito único'))}</small></div><div class="item-actions"><button class="danger" data-delete-income="${x.id}">Excluir</button></div></div>`;
+ }).join(''):'<div class="empty">Nenhum lançamento registrado.</div>';
+ const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=round((byDay[day]||0)+Number(x.amount||0))});
+ const days=Object.keys(byDay).sort();
+ document.getElementById('dailyIncomeSummary').innerHTML=days.length?days.reverse().map(day=>`<div class="item"><div><strong>${fmtDate(day)}</strong><small>Resultado líquido do dia</small></div><div class="amount ${byDay[day]>=0?'paid':''}">${money(byDay[day])}</div></div>`).join(''):'<div class="empty">Seus ganhos diários aparecerão aqui.</div>';
+}
+function durationHours(start,end){
+ const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
+ let mins=(eh*60+em)-(sh*60+sm);if(mins<=0)mins+=1440;
+ return mins/60;
+}
+function fmtHours(h){
+ const mins=Math.round(h*60),hh=Math.floor(mins/60),mm=mins%60;
+ return `${hh}h${String(mm).padStart(2,'0')}`;
+}
+function hoursForDay(day){return data.workSessions.filter(s=>s.day===day).reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0)}
+function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day).reduce((sum,x)=>sum+Number(x.amount||0),0))}
+function renderWork(){
+ const totalHours=data.workSessions.reduce((s,x)=>s+Number(x.hours||durationHours(x.start,x.end)),0),net=netGains();
+ document.getElementById('totalHours').textContent=fmtHours(totalHours);
+ document.getElementById('workNet').textContent=money(net);
+ document.getElementById('hourlyRate').textContent=money(totalHours?net/totalHours:0)+'/h';
+ const days=[...new Set(data.workSessions.map(s=>s.day))].sort().reverse();
+ document.getElementById('workDailySummary').innerHTML=days.length?days.map(day=>{
+   const h=hoursForDay(day),g=netForDay(day);
+   return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} líquidos no dia</small></div><div class="amount">${money(h?g/h:0)}/h</div></div>`;
+ }).join(''):'<div class="empty">Registre uma jornada para acompanhar seu rendimento por hora.</div>';
+ const wl=document.getElementById('workList');
+ wl.innerHTML=data.workSessions.length?data.workSessions.slice().sort((a,b)=>(b.day+b.start).localeCompare(a.day+a.start)).map(s=>`<div class="item"><div><strong>${fmtDate(s.day)}</strong><small>Início: ${s.start} · Término: ${s.end}</small><small>Total: ${fmtHours(Number(s.hours||durationHours(s.start,s.end)))}</small></div><div class="item-actions"><button class="danger" data-delete-work="${s.id}">Excluir</button></div></div>`).join(''):'<div class="empty">Nenhuma jornada registrada.</div>';
+}
+function moveExpense(id,delta){
+ // Reordena os próprios registros e regrava índices únicos. O saldo pago,
+ // o valor original e os abatimentos permanecem vinculados ao ID de cada conta.
+ const list=ordered().filter(e=>e.kind!=='unique-debit');
+ const i=list.findIndex(e=>e.id===id),j=i+delta;
+ if(i<0||j<0||j>=list.length)return;
+ const [moved]=list.splice(i,1);
+ list.splice(j,0,moved);
+ list.forEach((expense,index)=>{expense.order=index;});
+ save();render();
+}
 document.getElementById('expenseForm').addEventListener('submit',ev=>{
- ev.preventDefault();const name=document.getElementById('expenseName').value.trim(),amount=Math.round(Number(document.getElementById('expenseAmount').value)*100)/100,due=document.getElementById('expenseDate').value;
- if(!name||!Number.isFinite(amount)||amount<=0||!due)return;
- const id=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():String(Date.now()+Math.random());
- data.expenses.push({id,name,amount,paid:0,due,created:Date.now()});
+ ev.preventDefault();
+ const name=document.getElementById('expenseName').value.trim(),amount=round(document.getElementById('expenseAmount').value),due=document.getElementById('expenseDate').value;
+ if(!name||amount<=0||!due)return;
+ const list=ordered().filter(e=>e.kind!=='unique-debit'),order=list.length?Math.max(...list.map(e=>Number(e.order||0)))+1:0;
+ data.expenses.push({id:uid(),name,amount,paid:0,due,created:Date.now(),order});
  save();ev.target.reset();render();
 });
 document.getElementById('incomeForm').addEventListener('submit',ev=>{
- ev.preventDefault();let amount=Math.round(Number(document.getElementById('incomeAmount').value)*100)/100;
- if(!Number.isFinite(amount)||amount<=0)return;
- let left=amount,alloc=[];
- for(const e of ordered()){
-   let rem=remaining(e);if(rem<=0.004)continue;
-   let used=Math.min(left,rem);e.paid=Math.round((e.paid+used)*100)/100;left=Math.round((left-used)*100)/100;
-   alloc.push(`${e.name}: ${money(used)}`);if(left<=0.004)break;
+ ev.preventDefault();
+ const amount=round(document.getElementById('incomeAmount').value),day=document.getElementById('incomeDate').value||new Date().toISOString().slice(0,10);
+ if(!Number.isFinite(amount)||Math.abs(amount)<0.005)return;
+ const id=uid();
+ if(amount<0){
+   const debitAmount=Math.abs(amount);
+   data.incomes.push({id,amount,day,date:new Date().toISOString(),type:'debit',detail:'Débito único já pago — descontado dos ganhos líquidos'});
+   document.getElementById('allocation').textContent=`Débito de ${money(debitAmount)} registrado. Ele foi descontado dos ganhos líquidos e não foi adicionado às contas a pagar.`;
+ }else{
+   let left=amount,allocations=[],labels=[];
+   for(const e of ordered()){
+     const rem=remaining(e);if(rem<=0.004)continue;
+     const used=round(Math.min(left,rem));e.paid=round(Number(e.paid||0)+used);left=round(left-used);
+     allocations.push({expenseId:e.id,amount:used});labels.push(`${e.name}: ${money(used)}`);
+     if(left<=0.004)break;
+   }
+   const usedTotal=round(amount-left);
+   data.incomes.push({id,amount,day,date:new Date().toISOString(),type:'income',allocations,detail:labels.length?labels.join(' · ')+(left>0.004?` · saldo não alocado: ${money(left)}`:''):'Nenhuma conta em aberto; valor não alocado.'});
+   document.getElementById('allocation').textContent=usedTotal>0?`Distribuição: ${labels.join(' → ')}${left>0.004?` · Sobra sem conta: ${money(left)}`:''}`:'Não havia contas em aberto. O valor foi registrado, mas não abatido.';
  }
- const usedTotal=Math.round((amount-left)*100)/100;
- const incomeDay=document.getElementById('incomeDate').value||new Date().toISOString().slice(0,10);
- data.incomes.push({amount,day:incomeDay,date:new Date().toISOString(),detail:alloc.length?alloc.join(' · ')+(left>0.004?` · saldo não alocado: ${money(left)}`:''):'Nenhuma conta em aberto; valor não alocado.'});
- save();document.getElementById('incomeAmount').value='';
- document.getElementById('allocation').textContent=usedTotal>0?`Distribuição: ${alloc.join(' → ')}${left>0.004?` · Sobra sem conta: ${money(left)}`:''}`:'Não havia contas em aberto. O valor foi registrado, mas não abatido.';
- render();
+ save();document.getElementById('incomeAmount').value='';render();
 });
 document.getElementById('expenseList').addEventListener('click',ev=>{
- const id=ev.target.dataset.delete;if(!id)return;
- if(confirm('Excluir esta conta e seu saldo?')){data.expenses=data.expenses.filter(e=>e.id!==id);save();render()}
+ const up=ev.target.dataset.up,down=ev.target.dataset.down,del=ev.target.dataset.deleteExpense;
+ if(up){moveExpense(up,-1);return}if(down){moveExpense(down,1);return}
+ if(del){
+   const e=data.expenses.find(x=>x.id===del);if(!e)return;
+   if(confirm('Excluir esta conta e seu saldo?')){
+     data.expenses=data.expenses.filter(x=>x.id!==del);
+     if(e.kind==='unique-debit'&&e.transactionId)data.incomes=data.incomes.filter(x=>x.id!==e.transactionId);
+     data.incomes.forEach(x=>{if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>a.expenseId!==del)});
+     save();render();
+   }
+ }
+});
+document.getElementById('debitList').addEventListener('click',()=>{});
+document.getElementById('incomeList').addEventListener('click',ev=>{
+ const id=ev.target.dataset.deleteIncome;if(!id)return;
+ const x=data.incomes.find(i=>i.id===id);if(!x)return;
+ if(!confirm('Excluir somente este lançamento? Se for um ganho, os abatimentos feitos por ele serão desfeitos.'))return;
+ if(Number(x.amount)>0&&Array.isArray(x.allocations)){
+   x.allocations.forEach(a=>{const e=data.expenses.find(z=>z.id===a.expenseId);if(e)e.paid=round(Math.max(0,Number(e.paid||0)-Number(a.amount||0)))});
+ }
+ data.incomes=data.incomes.filter(i=>i.id!==id);
+ save();render();
+});
+document.getElementById('workForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const day=document.getElementById('workDate').value,start=document.getElementById('workStart').value,end=document.getElementById('workEnd').value;
+ if(!day||!start||!end||start===end){alert('Informe horários diferentes para início e término.');return}
+ const hours=durationHours(start,end);
+ data.workSessions.push({id:uid(),day,start,end,hours,created:Date.now()});
+ save();ev.target.reset();document.getElementById('workDate').value=localToday();renderWork();
+});
+document.getElementById('workList').addEventListener('click',ev=>{
+ const id=ev.target.dataset.deleteWork;if(!id)return;
+ if(confirm('Excluir esta jornada?')){data.workSessions=data.workSessions.filter(s=>s.id!==id);save();renderWork()}
 });
 document.getElementById('resetBtn').addEventListener('click',()=>{
- if(confirm('Tem certeza de que deseja apagar todas as contas e recebimentos?')){data={expenses:[],incomes:[]};save();document.getElementById('allocation').textContent='Os abatimentos aparecerão aqui.';render()}
+ if(confirm('Tem certeza de que deseja apagar todas as contas, lançamentos e jornadas?')){data={expenses:[],incomes:[],workSessions:[]};save();document.getElementById('allocation').textContent='Os abatimentos ou débitos aparecerão aqui.';render()}
 });
 function drawProgressChart(){
  const el=document.getElementById('progressChart');
  const total=data.expenses.reduce((s,e)=>s+Number(e.amount||0),0);
  const paid=data.expenses.reduce((s,e)=>s+Math.min(Number(e.amount||0),Number(e.paid||0)),0);
  const left=Math.max(0,total-paid);
- const W=760,H=190,L=48,R=18,T=18,B=38;
+ const W=760,H=180,L=55,R=18,T=16,B=35;
  if(!total){el.innerHTML='<div class="empty">Cadastre uma conta para acompanhar seu progresso.</div>';return}
  const points=[{label:'Início',v:total}];
- const sorted=data.incomes.slice().sort((a,b)=>(a.day||a.date||'').localeCompare(b.day||b.date||''));
+ const sorted=data.incomes.filter(x=>Number(x.amount)>0).slice().sort((a,b)=>(a.day||a.date||'').localeCompare(b.day||b.date||''));
  let cumulative=0;
  sorted.forEach(x=>{cumulative+=Math.min(Number(x.amount||0),Math.max(0,total-cumulative));points.push({label:x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR'),v:Math.max(0,total-cumulative)})});
- if(points.length===1&&paid>0)points.push({label:'Agora',v:left});
  const max=Math.max(total,1),x=i=>L+(W-L-R)*(points.length===1?1:i/(points.length-1)),y=v=>T+(H-T-B)*(1-v/max);
  const poly=points.map((p,i)=>`${x(i)},${y(p.v)}`).join(' ');
  const circles=points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#2458d3"><title>${esc(p.label)}: ${money(p.v)} restantes</title></circle>`).join('');
- el.innerHTML=`<div style="display:flex;gap:20px;flex-wrap:wrap;margin:4px 0 10px"><span><strong>${money(paid)}</strong> <small>quitados</small></span><span><strong>${money(left)}</strong> <small>restantes</small></span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico do saldo de dívidas ao longo dos recebimentos" style="width:100%;height:auto;font-family:inherit"><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#dce2ec"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dce2ec"/><polyline points="${poly}" fill="none" stroke="#2458d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}<text x="4" y="${T+4}" font-size="11" fill="#718096">${money(total)}</text><text x="4" y="${H-B}" font-size="11" fill="#718096">R$ 0</text><text x="${L}" y="${H-10}" font-size="11" fill="#718096">${esc(points[0].label)}</text><text x="${W-R}" y="${H-10}" text-anchor="end" font-size="11" fill="#718096">${esc(points[points.length-1].label)}</text></svg>`;
+ el.innerHTML=`<div style="display:flex;gap:20px;flex-wrap:wrap;margin:4px 0 10px"><span><strong>${money(paid)}</strong> <small>quitados</small></span><span><strong>${money(left)}</strong> <small>restantes</small></span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico do saldo de dívidas ao longo dos recebimentos" style="width:100%;height:auto;font-family:inherit"><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#dce2ec"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dce2ec"/><polyline points="${poly}" fill="none" stroke="#2458d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}<text x="4" y="${T+4}" font-size="11" fill="#718096">${money(total)}</text><text x="4" y="${H-B}" font-size="11" fill="#718096">R$ 0</text><text x="${L}" y="${H-9}" font-size="11" fill="#718096">${esc(points[0].label)}</text><text x="${W-R}" y="${H-9}" text-anchor="end" font-size="11" fill="#718096">${esc(points[points.length-1].label)}</text></svg>`;
 }
-document.getElementById('incomeDate').value=(()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)})();
+function localToday(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+document.querySelector('.tabs').addEventListener('click',ev=>{
+ const btn=ev.target.closest('[data-tab]');if(!btn)return;
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===btn));
+ document.querySelectorAll('main').forEach(m=>m.classList.toggle('hidden',m.id!==btn.dataset.tab));
+});
+document.getElementById('incomeDate').value=localToday();
+document.getElementById('workDate').value=localToday();
 load();render();
-// Atualiza a contagem de dias automaticamente enquanto a página permanece aberta.
+// Atualiza a data e a meta automaticamente enquanto o aplicativo permanece aberto.
 setInterval(render,60000);
-</script>
-<script>
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => {
-      console.warn('Não foi possível ativar o modo offline:', err);
-    });
-  });
-}
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
