@@ -54,16 +54,11 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 
 <nav class="tabs" aria-label="Seções do aplicativo">
   <button class="tab active" data-tab="accountsTab">Contas e ganhos</button>
+  <button class="tab" data-tab="addTab">Adicionar dados</button>
   <button class="tab" data-tab="workTab">Jornada de entregas</button>
 </nav>
 
-<main id="accountsTab">
-  <section class="panel" style="margin-bottom:15px">
-    <h2>Progresso para quitar as contas</h2>
-    <p class="hint">Os recebimentos positivos abatem as contas na ordem definida por você. Débitos únicos já pagos reduzem os ganhos líquidos, mas não aumentam o saldo pendente.</p>
-    <div id="progressChart" style="width:100%;min-height:180px;overflow:hidden"></div>
-  </section>
-
+<main id="addTab" class="hidden">
   <div class="grid">
     <section class="panel">
       <h2>Adicionar uma conta</h2>
@@ -75,15 +70,8 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
         </div>
         <button type="submit">Adicionar conta</button>
       </form>
-      <div class="notice" id="dailyInfo">A meta diária é calculada separadamente para cada conta e depois somada.</div>
-      <h2 class="section-gap">Suas contas — ordem de prioridade</h2>
-      <p class="hint">Use as setas para mudar a prioridade. Os próximos ganhos serão distribuídos seguindo esta ordem.</p>
-      <div id="expenseList" class="list"></div>
-      <h2 class="section-gap">Débitos únicos</h2>
-      <p class="hint">São valores negativos já pagos, lançados no registro de ganhos. Eles reduzem os ganhos líquidos, mas não entram nas contas a pagar nem na meta diária.</p>
-      <div id="debitList" class="list"></div>
+      <p class="hint">Contas cadastradas aparecem na aba Contas e ganhos. Você pode alterar a prioridade delas por lá.</p>
     </section>
-
     <section class="panel">
       <h2>Registrar ganho ou débito</h2>
       <p class="hint">Informe um valor positivo para registrar um ganho. Informe um valor negativo (por exemplo, -160) para registrar um débito único já pago. Ele será descontado dos ganhos líquidos, sem criar uma conta a pagar.</p>
@@ -116,6 +104,32 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
         <div><label for="workStart">Horário de início</label><input id="workStart" type="time" required></div>
         <div><label for="workEnd">Horário de término</label><input id="workEnd" type="time" required></div>
       </div>
+      <p class="hint">Depois de registrar, confira o histórico e os totais na aba Contas e ganhos.</p>
+    </section>
+  </div>
+</main>
+
+<main id="accountsTab">
+  <section class="panel" style="margin-bottom:15px">
+    <h2>Progresso para quitar as contas</h2>
+    <p class="hint">Os recebimentos positivos abatem as contas na ordem definida por você. Débitos únicos já pagos reduzem os ganhos líquidos, mas não aumentam o saldo pendente.</p>
+    <div id="progressChart" style="width:100%;min-height:180px;overflow:hidden"></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+
+      <div class="notice" id="dailyInfo">A meta diária é calculada separadamente para cada conta e depois somada.</div>
+      <h2 class="section-gap">Suas contas — ordem de prioridade</h2>
+      <p class="hint">Use as setas para mudar a prioridade. Os próximos ganhos serão distribuídos seguindo esta ordem.</p>
+      <div id="expenseList" class="list"></div>
+      <h2 class="section-gap">Débitos únicos</h2>
+      <p class="hint">São valores negativos já pagos, lançados no registro de ganhos. Eles reduzem os ganhos líquidos, mas não entram nas contas a pagar nem na meta diária.</p>
+      <div id="debitList" class="list"></div>
+    </section>
+
+    <section class="panel">
+
       <button type="submit">Salvar jornada</button>
     </form>
     <div class="notice">Se terminar depois da meia-noite, informe o horário final normalmente. O aplicativo entende que a jornada terminou no dia seguinte.</div>
@@ -267,7 +281,7 @@ function renderWork(){
  const days=[...new Set(data.workSessions.map(s=>s.day))].sort().reverse();
  document.getElementById('workDailySummary').innerHTML=days.length?days.map(day=>{
    const h=hoursForDay(day),g=netForDay(day);
-   return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} líquidos no dia</small></div><div class="amount">${money(h?g/h:0)}/h</div></div>`;
+   return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} líquidos no dia</small><small>Média: ${money(h?g/h:0)}/h</small></div><div class="item-actions"><button class="danger" data-delete-work-day="${day}">Excluir dia</button></div></div>`;
  }).join(''):'<div class="empty">Registre uma jornada para acompanhar seu rendimento por hora.</div>';
  const wl=document.getElementById('workList');
  wl.innerHTML=data.workSessions.length?data.workSessions.slice().sort((a,b)=>(b.day+b.start).localeCompare(a.day+a.start)).map(s=>`<div class="item"><div><strong>${fmtDate(s.day)}</strong><small>Início: ${s.start} · Término: ${s.end}</small><small>Total: ${fmtHours(Number(s.hours||durationHours(s.start,s.end)))}</small></div><div class="item-actions"><button class="danger" data-delete-work="${s.id}">Excluir</button></div></div>`).join(''):'<div class="empty">Nenhuma jornada registrada.</div>';
@@ -349,6 +363,15 @@ document.getElementById('workForm').addEventListener('submit',ev=>{
 document.getElementById('workList').addEventListener('click',ev=>{
  const id=ev.target.dataset.deleteWork;if(!id)return;
  if(confirm('Excluir esta jornada?')){data.workSessions=data.workSessions.filter(s=>s.id!==id);save();renderWork()}
+});
+document.getElementById('workDailySummary').addEventListener('click',ev=>{
+ const day=ev.target.dataset.deleteWorkDay;if(!day)return;
+ const count=data.workSessions.filter(s=>s.day===day).length;
+ if(!count)return;
+ if(confirm(`Excluir todas as ${count} jornada(s) registradas em ${fmtDate(day)}?`)){
+   data.workSessions=data.workSessions.filter(s=>s.day!==day);
+   save();renderWork();
+ }
 });
 document.getElementById('resetBtn').addEventListener('click',()=>{
  if(confirm('Tem certeza de que deseja apagar todas as contas, lançamentos e jornadas?')){data={expenses:[],incomes:[],workSessions:[]};save();document.getElementById('allocation').textContent='Os abatimentos ou débitos aparecerão aqui.';render()}
