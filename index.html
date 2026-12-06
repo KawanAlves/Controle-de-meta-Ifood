@@ -34,6 +34,13 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 .substat{background:#f7f9fc;border:1px solid #e8edf4;border-radius:11px;padding:12px}.substat span{display:block;font-size:.78rem;color:#69758a}.substat strong{display:block;font-size:1.1rem;margin-top:5px}
 .hidden{display:none!important}.section-gap{margin-top:20px}footer{margin-top:18px;color:#7b8494;font-size:.8rem}
 @media(max-width:780px){body{padding:13px}.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.substats{grid-template-columns:1fr}.row .field{min-width:100%}}
+
+.export-months{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0 14px}
+.export-month{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid #e2e7ef;border-radius:9px;background:#f9fbfe;font-size:.88rem;color:#29364d}
+.export-month input{width:auto;margin:0;accent-color:#2458d3}
+.export-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.export-actions button{flex:1;min-width:220px}
+@media print{body{background:#fff;padding:0}.wrap{max-width:none}.print-report{font-family:Arial,sans-serif;color:#172033}.print-page{page-break-after:always;break-after:page;padding:18mm 15mm}.print-page:last-child{page-break-after:auto;break-after:auto}.print-report h1{font-size:22px;margin-bottom:4px}.print-report h2{font-size:15px;margin:20px 0 8px}.print-report p{color:#4b5563}.print-report table{width:100%;border-collapse:collapse;font-size:11px}.print-report th,.print-report td{border:1px solid #d9dee8;padding:7px;text-align:left}.print-report th{background:#f0f3f8}.print-report .report-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.print-report .report-stat{border:1px solid #d9dee8;border-radius:7px;padding:9px}.print-report .report-stat small{display:block;color:#5b6575}.print-report .report-stat strong{display:block;margin-top:4px}.print-report .muted{color:#687386;font-size:10px}.print-report .positive{color:#147747}.print-report .negative{color:#b42318}}
 </style>
 </head>
 <body>
@@ -57,6 +64,18 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
   <button class="tab" data-tab="addTab">Adicionar dados</button>
   <button class="tab" data-tab="workTab">Jornada de entregas</button>
 </nav>
+
+<section id="exportPanel" class="panel" style="margin:0 0 15px">
+  <h2>Exportar relatórios em PDF</h2>
+  <p class="hint">Escolha um ou vários meses. Cada mês selecionado será colocado em uma página própria do PDF.</p>
+  <div id="exportMonths" class="export-months" aria-label="Meses para exportação"></div>
+  <div class="export-actions">
+    <button id="exportAccountsPdf" type="button">PDF — Contas e ganhos</button>
+    <button id="exportWorkPdf" type="button" class="secondary">PDF — Jornada de entregas</button>
+  </div>
+  <p class="hint">O relatório será aberto na janela de impressão do navegador. Escolha “Salvar como PDF” para guardar o arquivo no dispositivo.</p>
+</section>
+
 
 <main id="addTab" class="hidden">
   <div class="grid">
@@ -392,6 +411,82 @@ function drawProgressChart(){
  const circles=points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#2458d3"><title>${esc(p.label)}: ${money(p.v)} restantes</title></circle>`).join('');
  el.innerHTML=`<div style="display:flex;gap:20px;flex-wrap:wrap;margin:4px 0 10px"><span><strong>${money(paid)}</strong> <small>quitados</small></span><span><strong>${money(left)}</strong> <small>restantes</small></span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico do saldo de dívidas ao longo dos recebimentos" style="width:100%;height:auto;font-family:inherit"><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#dce2ec"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dce2ec"/><polyline points="${poly}" fill="none" stroke="#2458d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}<text x="4" y="${T+4}" font-size="11" fill="#718096">${money(total)}</text><text x="4" y="${H-B}" font-size="11" fill="#718096">R$ 0</text><text x="${L}" y="${H-9}" font-size="11" fill="#718096">${esc(points[0].label)}</text><text x="${W-R}" y="${H-9}" text-anchor="end" font-size="11" fill="#718096">${esc(points[points.length-1].label)}</text></svg>`;
 }
+
+function monthKey(value){return String(value||'').slice(0,7)}
+function currentMonthKey(){return localToday().slice(0,7)}
+function monthLabel(key){const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}
+function availableReportMonths(){
+ const keys=[];
+ data.incomes.forEach(x=>{const k=monthKey(x.day||(x.date||'').slice(0,10));if(/^\\d{4}-\\d{2}$/.test(k))keys.push(k)});
+ data.workSessions.forEach(x=>{const k=monthKey(x.day);if(/^\\d{4}-\\d{2}$/.test(k))keys.push(k)});
+ data.expenses.forEach(x=>{
+   const due=monthKey(x.due);if(/^\\d{4}-\\d{2}$/.test(due))keys.push(due);
+   if(x.created){const d=new Date(Number(x.created));if(!Number.isNaN(d.getTime()))keys.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+ });
+ const now=currentMonthKey();keys.push(now);
+ const first=keys.sort()[0]||now;
+ const [fy,fm]=first.split('-').map(Number),[ty,tm]=now.split('-').map(Number);
+ let y=fy,m=fm;const out=[];
+ while(y<ty||(y===ty&&m<=tm)){
+   out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}
+ }
+ return out.reverse();
+}
+function renderExportMonths(){
+ const host=document.getElementById('exportMonths');if(!host)return;
+ const selected=new Set([...host.querySelectorAll('input:checked')].map(x=>x.value));
+ const months=availableReportMonths();
+ host.innerHTML=months.map(k=>'<label class="export-month"><input type="checkbox" value="'+k+'" '+(selected.size?(selected.has(k)?'checked':''):(k===currentMonthKey()?'checked':''))+'> '+esc(monthLabel(k))+'</label>').join('');
+}
+function selectedReportMonths(){
+ const values=[...document.querySelectorAll('#exportMonths input:checked')].map(x=>x.value).sort();
+ if(!values.length){alert('Selecione pelo menos um mês para gerar o PDF.');return null}
+ return values;
+}
+function reportFilename(prefix,months){
+ const first=months[months.length-1],last=months[0];
+ const clean=s=>s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,'-');
+ const range=months.length===1?clean(monthLabel(first)):clean(monthLabel(first))+'-a-'+clean(monthLabel(last));
+ return prefix+'-'+range+'.pdf';
+}
+function printReport(title,prefix,months,pages){
+ const popup=window.open('','_blank');
+ if(!popup){alert('O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.');return}
+ const filename=reportFilename(prefix,months);
+ popup.document.open();
+ popup.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(filename)+'</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#172033}.print-page{min-height:297mm;page-break-after:always;break-after:page;padding:18mm 15mm}.print-page:last-child{page-break-after:auto;break-after:auto}h1{font-size:22px;margin:0 0 5px}h2{font-size:15px;margin:20px 0 8px}p{color:#4b5563}.report-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.report-stat{border:1px solid #d9dee8;border-radius:7px;padding:9px}.report-stat small{display:block;color:#5b6575}.report-stat strong{display:block;margin-top:4px}.muted{color:#687386;font-size:10px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #d9dee8;padding:7px;text-align:left}th{background:#f0f3f8}.positive{color:#147747}.negative{color:#b42318}.empty{padding:12px;border:1px dashed #cbd3df;color:#687386;font-size:12px}@media print{.print-page{height:297mm;overflow:hidden}}</style></head><body><div class="print-report">'+pages.join('')+'</div><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),350));<\\/script></body></html>');
+ popup.document.close();
+}
+function buildAccountsReport(months){
+ const pages=months.map((month,index)=>{
+   const entries=data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).slice().sort((a,b)=>(a.day||a.date||'').localeCompare(b.day||b.date||''));
+   const positive=round(entries.filter(x=>Number(x.amount)>0).reduce((s,x)=>s+Number(x.amount),0));
+   const debits=round(Math.abs(entries.filter(x=>Number(x.amount)<0).reduce((s,x)=>s+Number(x.amount),0)));
+   const net=round(positive-debits);
+   const allocated=round(entries.reduce((s,x)=>s+(Array.isArray(x.allocations)?x.allocations.reduce((a,v)=>a+Number(v.amount||0),0):0),0));
+   const accounts=ordered().filter(e=>e.kind!=='unique-debit');
+   const accountRows=accounts.length?accounts.map(e=>'<tr><td>'+esc(e.name)+'</td><td>'+money(e.amount)+'</td><td>'+money(e.paid||0)+'</td><td>'+money(remaining(e))+'</td><td>'+(e.due?fmtDate(e.due):'—')+'</td></tr>').join(''):'<tr><td colspan="5">Nenhuma conta cadastrada.</td></tr>';
+   const incomeRows=entries.length?entries.map(x=>'<tr><td>'+fmtDate(x.day||(x.date||'').slice(0,10))+'</td><td class="'+(Number(x.amount)>=0?'positive':'negative')+'">'+(Number(x.amount)>=0?'+':'−')+money(Math.abs(Number(x.amount)))+'</td><td>'+esc(x.detail||(Number(x.amount)<0?'Débito único':'Ganho registrado'))+'</td></tr>').join(''):'<tr><td colspan="3">Nenhum lançamento neste mês.</td></tr>';
+   return '<section class="print-page"><h1>Contas e ganhos</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Ganhos positivos no mês</small><strong>'+money(positive)+'</strong></div><div class="report-stat"><small>Débitos únicos no mês</small><strong>'+money(debits)+'</strong></div><div class="report-stat"><small>Resultado líquido do mês</small><strong>'+money(net)+'</strong></div></div><div class="report-stats"><div class="report-stat"><small>Abatido nas contas no mês</small><strong>'+money(allocated)+'</strong></div><div class="report-stat"><small>Saldo atual das contas</small><strong>'+money(accounts.reduce((s,e)=>s+remaining(e),0))+'</strong></div><div class="report-stat"><small>Meta diária atual</small><strong>'+money(dailyGoal())+'</strong></div></div><h2>Contas cadastradas — posição atual na data da exportação</h2><table><thead><tr><th>Conta</th><th>Valor</th><th>Pago</th><th>Restante</th><th>Vencimento</th></tr></thead><tbody>'+accountRows+'</tbody></table><h2>Lançamentos do mês</h2><table><thead><tr><th>Data</th><th>Valor</th><th>Descrição / distribuição</th></tr></thead><tbody>'+incomeRows+'</tbody></table><p class="muted">Os lançamentos e totais desta página correspondem ao mês selecionado. A tabela de contas mostra a situação atual no momento da exportação, não um histórico retroativo de saldos.</p></section>';
+ });
+ printReport('Contas e ganhos','contas-e-ganhos',months,pages);
+}
+function buildWorkReport(months){
+ const pages=months.map((month,index)=>{
+   const sessions=data.workSessions.filter(s=>monthKey(s.day)===month).slice().sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+   const days=[...new Set(sessions.map(s=>s.day))].sort();
+   const totalHours=sessions.reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0);
+   const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).reduce((sum,x)=>sum+Number(x.amount||0),0));
+   const rate=totalHours?net/totalHours:0;
+   const rows=sessions.length?sessions.map(s=>'<tr><td>'+fmtDate(s.day)+'</td><td>'+esc(s.start)+'</td><td>'+esc(s.end)+'</td><td>'+fmtHours(Number(s.hours||durationHours(s.start,s.end)))+'</td></tr>').join(''):'<tr><td colspan="4">Nenhuma jornada registrada neste mês.</td></tr>';
+   const dailyRows=days.length?days.map(day=>{const h=sessions.filter(s=>s.day===day).reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0);const g=netForDay(day);return '<tr><td>'+fmtDate(day)+'</td><td>'+fmtHours(h)+'</td><td>'+money(g)+'</td><td>'+money(h?g/h:0)+'/h</td></tr>'}).join(''):'<tr><td colspan="4">Sem resumo diário.</td></tr>';
+   return '<section class="print-page"><h1>Jornada de entregas</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Horas trabalhadas</small><strong>'+fmtHours(totalHours)+'</strong></div><div class="report-stat"><small>Ganhos líquidos no mês</small><strong>'+money(net)+'</strong></div><div class="report-stat"><small>Média por hora</small><strong>'+money(rate)+'/h</strong></div></div><h2>Resumo por dia</h2><table><thead><tr><th>Dia</th><th>Horas</th><th>Resultado líquido</th><th>Média por hora</th></tr></thead><tbody>'+dailyRows+'</tbody></table><h2>Registro das jornadas</h2><table><thead><tr><th>Dia</th><th>Início</th><th>Término</th><th>Duração</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">Os ganhos líquidos são calculados pelos lançamentos positivos e débitos únicos registrados em cada data do mês.</p></section>';
+ });
+ printReport('Jornada de entregas','jornada-de-entregas',months,pages);
+}
+document.getElementById('exportAccountsPdf').addEventListener('click',()=>{const months=selectedReportMonths();if(months)buildAccountsReport(months)});
+document.getElementById('exportWorkPdf').addEventListener('click',()=>{const months=selectedReportMonths();if(months)buildWorkReport(months)});
+
 function localToday(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 document.querySelector('.tabs').addEventListener('click',ev=>{
  const btn=ev.target.closest('[data-tab]');if(!btn)return;
@@ -400,7 +495,7 @@ document.querySelector('.tabs').addEventListener('click',ev=>{
 });
 document.getElementById('incomeDate').value=localToday();
 document.getElementById('workDate').value=localToday();
-load();render();
+load();render();renderExportMonths();
 // Atualiza a data e a meta automaticamente enquanto o aplicativo permanece aberto.
 setInterval(render,60000);
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
