@@ -123,9 +123,15 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
         <div><label for="workStart">Horário de início</label><input id="workStart" type="time" required></div>
         <div><label for="workEnd">Horário de término</label><input id="workEnd" type="time" required></div>
       </div>
-      <button type="submit">Adicionar jornada</button>
+      <h2 class="section-gap">Pausa / almoço (opcional)</h2>
+      <div class="fields">
+        <div><label for="workBreakStart">Início da pausa</label><input id="workBreakStart" type="time"></div>
+        <div><label for="workBreakEnd">Fim da pausa</label><input id="workBreakEnd" type="time"></div>
+      </div>
+      <button id="workSubmitBtn" type="submit" style="display:block;width:100%;min-height:48px;margin-top:16px;font-size:1rem">Adicionar jornada</button>
+      <button id="cancelWorkEdit" type="button" class="secondary hidden" style="display:none;width:100%;margin-top:8px">Cancelar edição</button>
     </form>
-    <p class="hint">Se terminar depois da meia-noite, informe o horário final normalmente. O aplicativo entende que a jornada terminou no dia seguinte.</p>
+    <p class="hint">A pausa será descontada do total trabalhado. Se a jornada ou a pausa atravessar a meia-noite, o aplicativo ajustará os horários automaticamente.</p>
     <div class="substats">
       <div class="substat"><span>Total de horas registradas</span><strong id="totalHours">0h</strong></div>
       <div class="substat"><span>Ganhos líquidos</span><strong id="workNet">R$ 0,00</strong></div>
@@ -169,6 +175,7 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 const KEY='meta_gastos_v1';
 let data={expenses:[],incomes:[],workSessions:[]};
 let storageAvailable=true;
+let editingWorkId=null;
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const parseDate=s=>new Date(s+'T00:00:00');
 const todayDate=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
@@ -278,19 +285,30 @@ function renderIncomes(){
  const days=Object.keys(byDay).sort();
  document.getElementById('dailyIncomeSummary').innerHTML=days.length?days.reverse().map(day=>`<div class="item"><div><strong>${fmtDate(day)}</strong><small>Resultado líquido do dia</small></div><div class="amount ${byDay[day]>=0?'paid':''}">${money(byDay[day])}</div></div>`).join(''):'<div class="empty">Seus ganhos diários aparecerão aqui.</div>';
 }
-function durationHours(start,end){
+function timeOffsetMinutes(time,start){
+ const [h,m]=time.split(':').map(Number),[sh,sm]=start.split(':').map(Number);
+ let offset=(h*60+m)-(sh*60+sm);
+ if(offset<0)offset+=1440;
+ return offset;
+}
+function durationMinutes(start,end){
  const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
  let mins=(eh*60+em)-(sh*60+sm);if(mins<=0)mins+=1440;
- return mins/60;
+ return mins;
+}
+function durationHours(start,end){return durationMinutes(start,end)/60}
+function sessionHours(s){
+ if(Number.isFinite(Number(s.hours))&&s.hours!==null&&s.hours!==undefined)return Number(s.hours);
+ return durationHours(s.start,s.end);
 }
 function fmtHours(h){
  const mins=Math.round(h*60),hh=Math.floor(mins/60),mm=mins%60;
  return `${hh}h${String(mm).padStart(2,'0')}`;
 }
-function hoursForDay(day){return data.workSessions.filter(s=>s.day===day).reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0)}
+function hoursForDay(day){return data.workSessions.filter(s=>s.day===day).reduce((sum,s)=>sum+sessionHours(s),0)}
 function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day).reduce((sum,x)=>sum+Number(x.amount||0),0))}
 function renderWork(){
- const totalHours=data.workSessions.reduce((s,x)=>s+Number(x.hours||durationHours(x.start,x.end)),0),net=netGains();
+ const totalHours=data.workSessions.reduce((s,x)=>s+sessionHours(x),0),net=netGains();
  document.getElementById('totalHours').textContent=fmtHours(totalHours);
  document.getElementById('workNet').textContent=money(net);
  document.getElementById('hourlyRate').textContent=money(totalHours?net/totalHours:0)+'/h';
@@ -300,7 +318,31 @@ function renderWork(){
    return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} líquidos no dia</small><small>Média: ${money(h?g/h:0)}/h</small></div><div class="item-actions"><button class="danger" data-delete-work-day="${day}">Excluir dia</button></div></div>`;
  }).join(''):'<div class="empty">Registre uma jornada para acompanhar seu rendimento por hora.</div>';
  const wl=document.getElementById('workList');
- wl.innerHTML=data.workSessions.length?data.workSessions.slice().sort((a,b)=>(b.day+b.start).localeCompare(a.day+a.start)).map(s=>`<div class="item"><div><strong>${fmtDate(s.day)}</strong><small>Início: ${s.start} · Término: ${s.end}</small><small>Total: ${fmtHours(Number(s.hours||durationHours(s.start,s.end)))}</small></div><div class="item-actions"><button class="danger" data-delete-work="${s.id}">Excluir</button></div></div>`).join(''):'<div class="empty">Nenhuma jornada registrada.</div>';
+ wl.innerHTML=data.workSessions.length?data.workSessions.slice().sort((a,b)=>(b.day+b.start).localeCompare(a.day+a.start)).map(s=>{
+   const pause=s.breakStart&&s.breakEnd?`<small>Pausa: ${s.breakStart} às ${s.breakEnd} · ${fmtHours(Number(s.breakMinutes||0)/60)}</small>`:'';
+   return `<div class="item"><div><strong>${fmtDate(s.day)}</strong><small>Início: ${s.start} · Término: ${s.end}</small>${pause}<small>Total trabalhado: ${fmtHours(sessionHours(s))}</small></div><div class="item-actions"><button class="move" data-edit-work="${s.id}">Editar</button><button class="danger" data-delete-work="${s.id}">Excluir</button></div></div>`;
+ }).join(''):'<div class="empty">Nenhuma jornada registrada.</div>';
+}
+function resetWorkForm(){
+ editingWorkId=null;
+ document.getElementById('workForm').reset();
+ document.getElementById('workDate').value=localToday();
+ document.getElementById('workSubmitBtn').textContent='Adicionar jornada';
+ document.getElementById('cancelWorkEdit').classList.add('hidden');
+ document.getElementById('cancelWorkEdit').style.display='none';
+}
+function beginWorkEdit(id){
+ const s=data.workSessions.find(x=>x.id===id);if(!s)return;
+ editingWorkId=id;
+ document.getElementById('workDate').value=s.day;
+ document.getElementById('workStart').value=s.start;
+ document.getElementById('workEnd').value=s.end;
+ document.getElementById('workBreakStart').value=s.breakStart||'';
+ document.getElementById('workBreakEnd').value=s.breakEnd||'';
+ document.getElementById('workSubmitBtn').textContent='Salvar alterações';
+ document.getElementById('cancelWorkEdit').classList.remove('hidden');
+ document.getElementById('cancelWorkEdit').style.display='block';
+ document.getElementById('workForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
 function moveExpense(id,delta){
  // Reordena os próprios registros e regrava índices únicos. O saldo pago,
@@ -370,15 +412,43 @@ document.getElementById('incomeList').addEventListener('click',ev=>{
 });
 document.getElementById('workForm').addEventListener('submit',ev=>{
  ev.preventDefault();
- const day=document.getElementById('workDate').value,start=document.getElementById('workStart').value,end=document.getElementById('workEnd').value;
- if(!day||!start||!end||start===end){alert('Informe horários diferentes para início e término.');return}
- const hours=durationHours(start,end);
- data.workSessions.push({id:uid(),day,start,end,hours,created:Date.now()});
- save();ev.target.reset();document.getElementById('workDate').value=localToday();renderWork();
+ const day=document.getElementById('workDate').value;
+ const start=document.getElementById('workStart').value;
+ const end=document.getElementById('workEnd').value;
+ const breakStart=document.getElementById('workBreakStart').value;
+ const breakEnd=document.getElementById('workBreakEnd').value;
+ if(!day||!start||!end||start===end){alert('Informe a data e horários diferentes para início e término.');return}
+ if(Boolean(breakStart)!==Boolean(breakEnd)){alert('Preencha os dois horários da pausa ou deixe ambos vazios.');return}
+ const grossMinutes=durationMinutes(start,end);
+ let breakMinutes=0;
+ if(breakStart&&breakEnd){
+   const pauseStart=timeOffsetMinutes(breakStart,start);
+   let pauseEnd=timeOffsetMinutes(breakEnd,start);
+   if(pauseEnd<=pauseStart)pauseEnd+=1440;
+   if(pauseStart>=grossMinutes||pauseEnd>grossMinutes||pauseEnd<=pauseStart){
+     alert('A pausa precisa estar dentro do horário da jornada e ter duração válida.');return;
+   }
+   breakMinutes=pauseEnd-pauseStart;
+ }
+ const hours=round((grossMinutes-breakMinutes)/60);
+ if(hours<=0){alert('A pausa não pode ocupar toda a jornada.');return}
+ const session={id:editingWorkId||uid(),day,start,end,hours,breakStart:breakStart||null,breakEnd:breakEnd||null,breakMinutes,created:editingWorkId?(data.workSessions.find(s=>s.id===editingWorkId)?.created||Date.now()):Date.now()};
+ if(editingWorkId){
+   const index=data.workSessions.findIndex(s=>s.id===editingWorkId);
+   if(index<0){alert('Esta jornada não foi encontrada. Atualize a lista e tente novamente.');resetWorkForm();return}
+   data.workSessions[index]=session;
+ }else{
+   data.workSessions.push(session);
+ }
+ save();resetWorkForm();renderWork();
 });
+document.getElementById('cancelWorkEdit').addEventListener('click',resetWorkForm);
 document.getElementById('workList').addEventListener('click',ev=>{
- const id=ev.target.dataset.deleteWork;if(!id)return;
- if(confirm('Excluir esta jornada?')){data.workSessions=data.workSessions.filter(s=>s.id!==id);save();renderWork()}
+ const edit=ev.target.closest('[data-edit-work]')?.dataset.editWork;
+ if(edit){beginWorkEdit(edit);return}
+ const id=ev.target.closest('[data-delete-work]')?.dataset.deleteWork;
+ if(!id)return;
+ if(confirm('Excluir esta jornada?')){data.workSessions=data.workSessions.filter(s=>s.id!==id);if(editingWorkId===id)resetWorkForm();save();renderWork()}
 });
 document.getElementById('workDailySummary').addEventListener('click',ev=>{
  const day=ev.target.dataset.deleteWorkDay;if(!day)return;
@@ -472,12 +542,12 @@ function buildWorkReport(months){
  const pages=months.map((month,index)=>{
    const sessions=data.workSessions.filter(s=>monthKey(s.day)===month).slice().sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
    const days=[...new Set(sessions.map(s=>s.day))].sort();
-   const totalHours=sessions.reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0);
+   const totalHours=sessions.reduce((sum,s)=>sum+sessionHours(s),0);
    const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).reduce((sum,x)=>sum+Number(x.amount||0),0));
    const rate=totalHours?net/totalHours:0;
-   const rows=sessions.length?sessions.map(s=>'<tr><td>'+fmtDate(s.day)+'</td><td>'+esc(s.start)+'</td><td>'+esc(s.end)+'</td><td>'+fmtHours(Number(s.hours||durationHours(s.start,s.end)))+'</td></tr>').join(''):'<tr><td colspan="4">Nenhuma jornada registrada neste mês.</td></tr>';
+   const rows=sessions.length?sessions.map(s=>'<tr><td>'+fmtDate(s.day)+'</td><td>'+esc(s.start)+'</td><td>'+esc(s.end)+'</td><td>'+(s.breakStart&&s.breakEnd?esc(s.breakStart)+'–'+esc(s.breakEnd)+' ('+fmtHours(Number(s.breakMinutes||0)/60)+')':'—')+'</td><td>'+fmtHours(sessionHours(s))+'</td></tr>').join(''):'<tr><td colspan="5">Nenhuma jornada registrada neste mês.</td></tr>';
    const dailyRows=days.length?days.map(day=>{const h=sessions.filter(s=>s.day===day).reduce((sum,s)=>sum+Number(s.hours||durationHours(s.start,s.end)),0);const g=netForDay(day);return '<tr><td>'+fmtDate(day)+'</td><td>'+fmtHours(h)+'</td><td>'+money(g)+'</td><td>'+money(h?g/h:0)+'/h</td></tr>'}).join(''):'<tr><td colspan="4">Sem resumo diário.</td></tr>';
-   return '<section class="print-page"><h1>Jornada de entregas</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Horas trabalhadas</small><strong>'+fmtHours(totalHours)+'</strong></div><div class="report-stat"><small>Ganhos líquidos no mês</small><strong>'+money(net)+'</strong></div><div class="report-stat"><small>Média por hora</small><strong>'+money(rate)+'/h</strong></div></div><h2>Resumo por dia</h2><table><thead><tr><th>Dia</th><th>Horas</th><th>Resultado líquido</th><th>Média por hora</th></tr></thead><tbody>'+dailyRows+'</tbody></table><h2>Registro das jornadas</h2><table><thead><tr><th>Dia</th><th>Início</th><th>Término</th><th>Duração</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">Os ganhos líquidos são calculados pelos lançamentos positivos e débitos únicos registrados em cada data do mês.</p></section>';
+   return '<section class="print-page"><h1>Jornada de entregas</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Horas trabalhadas</small><strong>'+fmtHours(totalHours)+'</strong></div><div class="report-stat"><small>Ganhos líquidos no mês</small><strong>'+money(net)+'</strong></div><div class="report-stat"><small>Média por hora</small><strong>'+money(rate)+'/h</strong></div></div><h2>Resumo por dia</h2><table><thead><tr><th>Dia</th><th>Horas</th><th>Resultado líquido</th><th>Média por hora</th></tr></thead><tbody>'+dailyRows+'</tbody></table><h2>Registro das jornadas</h2><table><thead><tr><th>Dia</th><th>Início</th><th>Término</th><th>Pausa</th><th>Duração líquida</th></tr></thead><tbody>'+rows'</tbody></table><p class="muted">Os ganhos líquidos são calculados pelos lançamentos positivos e débitos únicos registrados em cada data do mês.</p></section>';
  });
  printReport('Jornada de entregas','jornada-de-entregas',months,pages);
 }
