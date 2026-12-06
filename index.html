@@ -40,7 +40,7 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 .export-month input{width:auto;margin:0;accent-color:#2458d3}
 .export-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 .export-actions button{flex:1;min-width:220px}
-@media print{body{background:#fff;padding:0}.wrap{max-width:none}.print-report{font-family:Arial,sans-serif;color:#172033}.print-page{page-break-after:always;break-after:page;padding:18mm 15mm}.print-page:last-child{page-break-after:auto;break-after:auto}.print-report h1{font-size:22px;margin-bottom:4px}.print-report h2{font-size:15px;margin:20px 0 8px}.print-report p{color:#4b5563}.print-report table{width:100%;border-collapse:collapse;font-size:11px}.print-report th,.print-report td{border:1px solid #d9dee8;padding:7px;text-align:left}.print-report th{background:#f0f3f8}.print-report .report-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.print-report .report-stat{border:1px solid #d9dee8;border-radius:7px;padding:9px}.print-report .report-stat small{display:block;color:#5b6575}.print-report .report-stat strong{display:block;margin-top:4px}.print-report .muted{color:#687386;font-size:10px}.print-report .positive{color:#147747}.print-report .negative{color:#b42318}}
+@media print{body{background:#fff;padding:0}.wrap{max-width:none}.print-report{font-family:Arial,sans-serif;color:#172033}.print-page{height:297mm;page-break-after:always;break-after:page;padding:18mm 15mm;overflow:hidden}.print-page:last-child{page-break-after:auto;break-after:auto}.print-report h1{font-size:22px;margin-bottom:4px}.print-report h2{font-size:15px;margin:20px 0 8px}.print-report p{color:#4b5563}.print-report table{width:100%;border-collapse:collapse;font-size:11px}.print-report th,.print-report td{border:1px solid #d9dee8;padding:7px;text-align:left}.print-report th{background:#f0f3f8}.print-report .report-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.print-report .report-stat{border:1px solid #d9dee8;border-radius:7px;padding:9px}.print-report .report-stat small{display:block;color:#5b6575}.print-report .report-stat strong{display:block;margin-top:4px}.print-report .muted{color:#687386;font-size:10px}.print-report .positive{color:#147747}.print-report .negative{color:#b42318}}
 </style>
 </head>
 <body>
@@ -123,9 +123,20 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
         <div><label for="workStart">Horário de início</label><input id="workStart" type="time" required></div>
         <div><label for="workEnd">Horário de término</label><input id="workEnd" type="time" required></div>
       </div>
-      <p class="hint">Depois de registrar, confira o histórico e os totais na aba Contas e ganhos.</p>
-    </section>
-  </div>
+      <button type="submit">Adicionar jornada</button>
+    </form>
+    <p class="hint">Se terminar depois da meia-noite, informe o horário final normalmente. O aplicativo entende que a jornada terminou no dia seguinte.</p>
+    <div class="substats">
+      <div class="substat"><span>Total de horas registradas</span><strong id="totalHours">0h</strong></div>
+      <div class="substat"><span>Ganhos líquidos</span><strong id="workNet">R$ 0,00</strong></div>
+      <div class="substat"><span>Média por hora trabalhada</span><strong id="hourlyRate">R$ 0,00/h</strong></div>
+    </div>
+    <h2 class="section-gap">Rendimento por dia</h2>
+    <p class="hint">O valor por hora é calculado dividindo os ganhos líquidos daquele dia pelas horas de jornada registradas na mesma data.</p>
+    <div id="workDailySummary" class="list"></div>
+    <h2 class="section-gap">Histórico de jornadas</h2>
+    <div id="workList" class="list"></div>
+  </section>
 </main>
 
 <main id="accountsTab">
@@ -149,20 +160,6 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 
     <section class="panel">
 
-      <button type="submit">Salvar jornada</button>
-    </form>
-    <div class="notice">Se terminar depois da meia-noite, informe o horário final normalmente. O aplicativo entende que a jornada terminou no dia seguinte.</div>
-    <div class="substats">
-      <div class="substat"><span>Total de horas registradas</span><strong id="totalHours">0h</strong></div>
-      <div class="substat"><span>Ganhos líquidos</span><strong id="workNet">R$ 0,00</strong></div>
-      <div class="substat"><span>Média por hora trabalhada</span><strong id="hourlyRate">R$ 0,00/h</strong></div>
-    </div>
-    <h2 class="section-gap">Rendimento por dia</h2>
-    <p class="hint">O valor por hora é calculado dividindo os ganhos líquidos daquele dia pelas horas de jornada registradas na mesma data.</p>
-    <div id="workDailySummary" class="list"></div>
-    <h2 class="section-gap">Histórico de jornadas</h2>
-    <div id="workList" class="list"></div>
-  </section>
 </main>
 
 <footer>Seus dados ficam salvos localmente neste navegador/dispositivo. Não limpe os dados do site sem antes fazer um backup.</footer>
