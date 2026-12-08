@@ -454,6 +454,10 @@ document.getElementById('incomeList').addEventListener('click',ev=>{
      const netAllocation=Math.max(0,round(Number(a.amount||0)-reversedAmountForAllocation(x.id,a.expenseId)));
      e.paid=round(Math.max(0,Number(e.paid||0)-netAllocation));
    });
+   // Se o ganho for apagado, seus débitos vinculados não podem voltar a pagar a conta depois.
+   data.incomes.filter(i=>Number(i.amount)<0&&Array.isArray(i.reversals)).forEach(debit=>{
+     debit.reversals=debit.reversals.filter(reversal=>reversal.incomeId!==x.id);
+   });
  }
  if(Number(x.amount)<0&&Array.isArray(x.reversals)){
    x.reversals.forEach(r=>{const e=data.expenses.find(z=>z.id===r.expenseId);if(e)e.paid=round(Number(e.paid||0)+Number(r.amount||0))});
