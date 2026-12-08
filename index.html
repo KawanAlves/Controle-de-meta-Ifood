@@ -76,6 +76,17 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
   <p class="hint">O relatório será aberto na janela de impressão do navegador. Escolha “Salvar como PDF” para guardar o arquivo no dispositivo.</p>
 </section>
 
+<section id="backupPanel" class="panel" style="margin:0 0 15px">
+  <h2>Backup dos seus dados</h2>
+  <p class="hint">Exporte uma cópia de segurança ou importe um arquivo JSON. A importação mescla os dados: mantém o que já existe e acrescenta os registros novos, sem duplicar os que já estão no backup.</p>
+  <div class="export-actions">
+    <button id="exportBackup" type="button">Exportar backup JSON</button>
+    <button id="chooseBackup" type="button" class="secondary">Importar backup JSON</button>
+  </div>
+  <input id="backupFile" type="file" accept=".json,application/json" class="hidden" aria-label="Selecionar arquivo de backup">
+  <p class="hint" id="backupStatus" role="status">O backup inclui contas, ganhos, débitos únicos e jornadas, incluindo pausas.</p>
+</section>
+
 
 <main id="addTab" class="hidden">
   <div class="grid">
@@ -553,6 +564,103 @@ function buildWorkReport(months){
 }
 document.getElementById('exportAccountsPdf').addEventListener('click',()=>{const months=selectedReportMonths();if(months)buildAccountsReport(months)});
 document.getElementById('exportWorkPdf').addEventListener('click',()=>{const months=selectedReportMonths();if(months)buildWorkReport(months)});
+
+
+function downloadBackup(){
+ const backup={app:'Minha Meta de Gastos',schemaVersion:1,exportedAt:new Date().toISOString(),data:{
+   expenses:data.expenses,incomes:data.incomes,workSessions:data.workSessions
+ }};
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='backup-minha-meta-'+localToday()+'.json';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ document.getElementById('backupStatus').textContent='Backup exportado. Guarde o arquivo em um local seguro.';
+}
+function backupRecordKey(record){
+ const copy={...record};delete copy.id;
+ return JSON.stringify(copy,Object.keys(copy).sort());
+}
+function mergeBackup(imported){
+ const current={expenses:data.expenses.slice(),incomes:data.incomes.slice(),workSessions:data.workSessions.slice()};
+ const expenseMap=new Map(),incomeMap=new Map();
+ const added={expenses:0,incomes:0,workSessions:0},kept={expenses:0,incomes:0,workSessions:0};
+ const idOf=r=>r.id||uid();
+ const findById=(list,id)=>list.find(x=>x.id===id);
+ const findEquivalent=(list,record)=>list.find(x=>backupRecordKey(x)===backupRecordKey(record));
+ for(const source of imported.expenses){
+   const item={...source};let existing=item.id?findById(data.expenses,item.id):null;
+   if(existing){
+     // Mesmo ID identifica a mesma conta; conserva o registro local e o maior valor já pago.
+     existing.paid=Math.max(Number(existing.paid||0),Number(item.paid||0));
+     expenseMap.set(item.id,existing.id);kept.expenses++;continue;
+   }
+   const equivalent=findEquivalent(data.expenses,item);
+   if(equivalent){if(item.id)expenseMap.set(item.id,equivalent.id);kept.expenses++;continue}
+   const originalId=item.id;item.id=idOf(item);
+   if(findById(data.expenses,item.id))item.id=uid();
+   data.expenses.push(item);if(originalId)expenseMap.set(originalId,item.id);added.expenses++;
+ }
+ for(const source of imported.incomes){
+   const item={...source,id:source.id||uid()};
+   if(Array.isArray(item.allocations))item.allocations=item.allocations.map(allocation=>({
+     ...allocation,expenseId:expenseMap.get(allocation.expenseId)||allocation.expenseId
+   }));
+   const existing=findById(data.incomes,item.id);
+   if(existing){incomeMap.set(source.id,existing.id);kept.incomes++;continue}
+   const equivalent=findEquivalent(data.incomes,item);
+   if(equivalent){if(source.id)incomeMap.set(source.id,equivalent.id);kept.incomes++;continue}
+   if(findById(data.incomes,item.id))item.id=uid();
+   data.incomes.push(item);if(source.id)incomeMap.set(source.id,item.id);added.incomes++;
+ }
+ for(const source of imported.workSessions){
+   const item={...source,id:source.id||uid()};
+   if(findById(data.workSessions,item.id)){kept.workSessions++;continue}
+   const equivalent=findEquivalent(data.workSessions,item);
+   if(equivalent){kept.workSessions++;continue}
+   if(findById(data.workSessions,item.id))item.id=uid();
+   data.workSessions.push(item);added.workSessions++;
+ }
+ return {added,kept};
+}
+function validateBackup(parsed){
+ if(!parsed||parsed.app!=='Minha Meta de Gastos'||parsed.schemaVersion!==1||!parsed.data||typeof parsed.data!=='object')
+   throw new Error('Este arquivo não é um backup compatível do Minha Meta de Gastos.');
+ const d=parsed.data;
+ if(!Array.isArray(d.expenses)||!Array.isArray(d.incomes)||(d.workSessions!==undefined&&!Array.isArray(d.workSessions)))
+   throw new Error('O arquivo está incompleto ou contém listas inválidas.');
+ if(!d.expenses.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(Number(x.amount)))||
+    !d.incomes.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Number.isFinite(Number(x.amount)))||
+    !(d.workSessions||[]).every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.day==='string'))
+   throw new Error('Há registros com dados inválidos no arquivo. Nenhuma alteração foi feita.');
+ d.expenses.forEach(x=>{if(!Array.isArray(x.allocations)&&x.allocations!==undefined)throw new Error('Uma conta contém dados de alocação inválidos.')});
+ d.incomes.forEach(x=>{if(x.allocations!==undefined&&!Array.isArray(x.allocations))throw new Error('Um lançamento contém alocações inválidas.')});
+ return {expenses:d.expenses,incomes:d.incomes,workSessions:d.workSessions||[]};
+}
+document.getElementById('exportBackup').addEventListener('click',downloadBackup);
+document.getElementById('chooseBackup').addEventListener('click',()=>document.getElementById('backupFile').click());
+document.getElementById('backupFile').addEventListener('change',ev=>{
+ const file=ev.target.files&&ev.target.files[0];if(!file)return;
+ const status=document.getElementById('backupStatus');
+ const reader=new FileReader();
+ reader.onload=()=>{
+   try{
+     const parsed=JSON.parse(String(reader.result||'')),incoming=validateBackup(parsed);
+     const counts={expenses:incoming.expenses.length,incomes:incoming.incomes.length,workSessions:incoming.workSessions.length};
+     if(!confirm('Importar e mesclar este backup?\\n\\nO aplicativo manterá os dados atuais e acrescentará os registros novos. Itens já existentes serão mantidos sem duplicação.\\n\\nArquivo: '+file.name+'\\nContas: '+counts.expenses+' · Lançamentos: '+counts.incomes+' · Jornadas: '+counts.workSessions+'\\n\\nDeseja continuar?'))return;
+     const previous=JSON.stringify(data);
+     const result=mergeBackup(incoming);save();
+     if(!storageAvailable){data=JSON.parse(previous);alert('Não foi possível salvar os dados importados. O conteúdo atual foi mantido. Verifique o espaço e as permissões de armazenamento.');return}
+     render();renderExportMonths();
+     const totalAdded=result.added.expenses+result.added.incomes+result.added.workSessions;
+     status.textContent='Importação concluída: '+result.added.expenses+' conta(s), '+result.added.incomes+' lançamento(s) e '+result.added.workSessions+' jornada(s) adicionados. Registros já existentes mantidos: '+(result.kept.expenses+result.kept.incomes+result.kept.workSessions)+'.';
+     alert('Backup mesclado com sucesso!\\n\\nNovos registros adicionados: '+totalAdded+'\\nContas: '+result.added.expenses+'\\nLançamentos: '+result.added.incomes+'\\nJornadas: '+result.added.workSessions);
+   }catch(error){alert(error.message||'Não foi possível ler este backup.');status.textContent='Importação não realizada. Seus dados atuais foram mantidos.'}
+   finally{ev.target.value=''}
+ };
+ reader.onerror=()=>{alert('Não foi possível ler o arquivo selecionado.');ev.target.value=''};
+ reader.readAsText(file);
+});
 
 function localToday(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 document.querySelector('.tabs').addEventListener('click',ev=>{
