@@ -145,7 +145,7 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
     <p class="hint">A pausa será descontada do total trabalhado. Se a jornada ou a pausa atravessar a meia-noite, o aplicativo ajustará os horários automaticamente.</p>
     <div class="substats">
       <div class="substat"><span>Total de horas registradas</span><strong id="totalHours">0h</strong></div>
-      <div class="substat"><span>Ganhos líquidos</span><strong id="workNet">R$ 0,00</strong></div>
+      <div class="substat"><span>Total de ganhos recebidos</span><strong id="workNet">R$ 0,00</strong></div>
       <div class="substat"><span>Média por hora trabalhada</span><strong id="hourlyRate">R$ 0,00/h</strong></div>
     </div>
     <h2 class="section-gap">Rendimento por dia</h2>
@@ -317,16 +317,17 @@ function fmtHours(h){
  return `${hh}h${String(mm).padStart(2,'0')}`;
 }
 function hoursForDay(day){return data.workSessions.filter(s=>s.day===day).reduce((sum,s)=>sum+sessionHours(s),0)}
-function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day).reduce((sum,x)=>sum+Number(x.amount||0),0))}
+function grossGains(){return round(data.incomes.filter(x=>Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0))}
+function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day&&Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0))}
 function renderWork(){
- const totalHours=data.workSessions.reduce((s,x)=>s+sessionHours(x),0),net=netGains();
+ const totalHours=data.workSessions.reduce((s,x)=>s+sessionHours(x),0),net=grossGains();
  document.getElementById('totalHours').textContent=fmtHours(totalHours);
  document.getElementById('workNet').textContent=money(net);
  document.getElementById('hourlyRate').textContent=money(totalHours?net/totalHours:0)+'/h';
  const days=[...new Set(data.workSessions.map(s=>s.day))].sort().reverse();
  document.getElementById('workDailySummary').innerHTML=days.length?days.map(day=>{
    const h=hoursForDay(day),g=netForDay(day);
-   return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} líquidos no dia</small><small>Média: ${money(h?g/h:0)}/h</small></div><div class="item-actions"><button class="danger" data-delete-work-day="${day}">Excluir dia</button></div></div>`;
+   return `<div class="item"><div><strong>${fmtDate(day)}</strong><small>${fmtHours(h)} trabalhadas · ${money(g)} em ganhos no dia</small><small>Média: ${money(h?g/h:0)}/h</small></div><div class="item-actions"><button class="danger" data-delete-work-day="${day}">Excluir dia</button></div></div>`;
  }).join(''):'<div class="empty">Registre uma jornada para acompanhar seu rendimento por hora.</div>';
  const wl=document.getElementById('workList');
  wl.innerHTML=data.workSessions.length?data.workSessions.slice().sort((a,b)=>(b.day+b.start).localeCompare(a.day+a.start)).map(s=>{
@@ -598,11 +599,11 @@ function buildWorkReport(months){
    const sessions=data.workSessions.filter(s=>monthKey(s.day)===month).slice().sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
    const days=[...new Set(sessions.map(s=>s.day))].sort();
    const totalHours=sessions.reduce((sum,s)=>sum+sessionHours(s),0);
-   const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).reduce((sum,x)=>sum+Number(x.amount||0),0));
+   const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month&&Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0));
    const rate=totalHours?net/totalHours:0;
    const rows=sessions.length?sessions.map(s=>'<tr><td>'+fmtDate(s.day)+'</td><td>'+esc(s.start)+'</td><td>'+esc(s.end)+'</td><td>'+(s.breakStart&&s.breakEnd?esc(s.breakStart)+'–'+esc(s.breakEnd)+' ('+fmtHours(Number(s.breakMinutes||0)/60)+')':'—')+'</td><td>'+fmtHours(sessionHours(s))+'</td></tr>').join(''):'<tr><td colspan="5">Nenhuma jornada registrada neste mês.</td></tr>';
    const dailyRows=days.length?days.map(day=>{const h=sessions.filter(s=>s.day===day).reduce((sum,s)=>sum+sessionHours(s),0);const g=netForDay(day);return '<tr><td>'+fmtDate(day)+'</td><td>'+fmtHours(h)+'</td><td>'+money(g)+'</td><td>'+money(h?g/h:0)+'/h</td></tr>'}).join(''):'<tr><td colspan="4">Sem resumo diário.</td></tr>';
-   return '<section class="print-page"><h1>Jornada de entregas</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Horas trabalhadas</small><strong>'+fmtHours(totalHours)+'</strong></div><div class="report-stat"><small>Ganhos líquidos no mês</small><strong>'+money(net)+'</strong></div><div class="report-stat"><small>Média por hora</small><strong>'+money(rate)+'/h</strong></div></div><h2>Resumo por dia</h2><table><thead><tr><th>Dia</th><th>Horas</th><th>Resultado líquido</th><th>Média por hora</th></tr></thead><tbody>'+dailyRows+'</tbody></table><h2>Registro das jornadas</h2><table><thead><tr><th>Dia</th><th>Início</th><th>Término</th><th>Pausa</th><th>Duração líquida</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">Os ganhos líquidos são calculados pelos lançamentos positivos e débitos únicos registrados em cada data do mês.</p></section>';
+   return '<section class="print-page"><h1>Jornada de entregas</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Horas trabalhadas</small><strong>'+fmtHours(totalHours)+'</strong></div><div class="report-stat"><small>Ganhos recebidos no mês</small><strong>'+money(net)+'</strong></div><div class="report-stat"><small>Média por hora</small><strong>'+money(rate)+'/h</strong></div></div><h2>Resumo por dia</h2><table><thead><tr><th>Dia</th><th>Horas</th><th>Ganhos recebidos</th><th>Média por hora</th></tr></thead><tbody>'+dailyRows+'</tbody></table><h2>Registro das jornadas</h2><table><thead><tr><th>Dia</th><th>Início</th><th>Término</th><th>Pausa</th><th>Duração líquida</th></tr></thead><tbody>'+rows+'</tbody></table><p class="muted">A produtividade considera somente os ganhos positivos registrados em cada data. Débitos únicos não reduzem o faturamento usado no cálculo por hora.</p></section>';
  });
  printReport('Jornada de entregas','jornada-de-entregas',months,pages);
 }
