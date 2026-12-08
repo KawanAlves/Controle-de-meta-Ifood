@@ -577,9 +577,14 @@ function downloadBackup(){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
  document.getElementById('backupStatus').textContent='Backup exportado. Guarde o arquivo em um local seguro.';
 }
+function canonicalBackupValue(value){
+ if(Array.isArray(value))return value.map(canonicalBackupValue);
+ if(value&&typeof value==='object')return Object.keys(value).sort().reduce((out,key)=>(out[key]=canonicalBackupValue(value[key]),out),{});
+ return value;
+}
 function backupRecordKey(record){
  const copy={...record};delete copy.id;
- return JSON.stringify(copy,Object.keys(copy).sort());
+ return JSON.stringify(canonicalBackupValue(copy));
 }
 function mergeBackup(imported){
  const current={expenses:data.expenses.slice(),incomes:data.incomes.slice(),workSessions:data.workSessions.slice()};
