@@ -603,6 +603,7 @@ document.getElementById('expenseList').addEventListener('click',ev=>{
        if(x.settledExpenseId===del){delete x.settledExpenseId;delete x.settlement;}
        if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>a.expenseId!==del);
        if(Array.isArray(x.reversals))x.reversals=x.reversals.filter(a=>a.expenseId!==del);
+       if(Array.isArray(x.expenseUses))x.expenseUses=x.expenseUses.filter(a=>a.expenseId!==del);
      });
      save();render();
    }
@@ -856,6 +857,7 @@ function mergeBackup(imported){
    if(item.settledExpenseId)item.settledExpenseId=expenseMap.get(item.settledExpenseId)||item.settledExpenseId;
    if(item.settlement&&item.settlement.expenseId)item.settlement={...item.settlement,expenseId:expenseMap.get(item.settlement.expenseId)||item.settlement.expenseId};
    if(Array.isArray(item.reversals))item.reversals=item.reversals.map(reversal=>({...reversal,expenseId:expenseMap.get(reversal.expenseId)||reversal.expenseId}));
+   if(Array.isArray(item.expenseUses))item.expenseUses=item.expenseUses.map(use=>({...use,expenseId:expenseMap.get(use.expenseId)||use.expenseId}));
    const existing=findById(data.incomes,item.id);
    if(existing){incomeMap.set(source.id,existing.id);kept.incomes++;continue}
    const equivalent=findEquivalent(data.incomes,item);
