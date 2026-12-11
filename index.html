@@ -110,6 +110,11 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
           <div class="field"><label for="incomeAmount">Valor (R$)</label><input id="incomeAmount" type="number" step="0.01" required placeholder="Ex.: 180 ou -160"></div>
           <div class="field"><label for="incomeDate">Data</label><input id="incomeDate" type="date" required></div>
         </div>
+        <div class="row" style="margin-top:9px">
+          <div class="field"><label for="incomeDescription">Nome do débito único (opcional)</label><input id="incomeDescription" maxlength="70" placeholder="Ex.: Aluguel, parcela, mercado"></div>
+          <div class="field"><label for="incomeExpenseLink">Vincular a uma conta (opcional)</label><select id="incomeExpenseLink" style="width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;background:#fff;color:#172033;font:inherit"><option value="">Não vincular a uma conta</option></select></div>
+        </div>
+        <p class="hint">O vínculo só quita a conta se o débito cobrir todo o saldo restante. Uma conta quitada dessa forma fica protegida contra reversões de outros lançamentos.</p>
         <button type="submit">Registrar lançamento</button>
       </form>
       <div class="notice" id="allocation" aria-live="polite">Os abatimentos ou débitos aparecerão aqui.</div>
@@ -251,6 +256,14 @@ function save(){
 }
 function ordered(){return [...data.expenses].sort((a,b)=>(a.kind==='unique-debit'?1:0)-(b.kind==='unique-debit'?1:0)||(Number(a.order??0)-Number(b.order??0))||(a.created||0)-(b.created||0))}
 function remaining(e){return Math.max(0,round(Number(e.amount)-Number(e.paid||0)))}
+function renderExpenseOptions(){
+ const select=document.getElementById('incomeExpenseLink');if(!select)return;
+ const current=select.value;
+ const options=ordered().filter(e=>e.kind!=='unique-debit'&&!e.settledByDebitId&&remaining(e)>0.004);
+ select.innerHTML='<option value="">Não vincular a uma conta</option>'+options.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+' — falta '+money(remaining(e))+'</option>').join('');
+ if(options.some(e=>e.id===current))select.value=current;
+}
+
 function dailyGoal(){
  const open=ordered().filter(e=>remaining(e)>0.004);
  if(!open.length)return 0;
@@ -266,7 +279,7 @@ function render(){
  document.getElementById('netGains').textContent=money(netGains());
  const dueOpen=open.filter(e=>e.due).sort((a,b)=>a.due.localeCompare(b.due));
  document.getElementById('nextDue').textContent=dueOpen.length?fmtDate(dueOpen[0].due):'Tudo quitado';
- renderExpenses();renderDebits();renderIncomes();renderWork();drawProgressChart();
+ renderExpenseOptions();renderExpenses();renderDebits();renderIncomes();renderWork();drawProgressChart();
  const info=open.length?`A meta diária estimada é ${money(dailyGoal())}. Ela soma o saldo de cada conta dividido pelos dias restantes até o vencimento.`:'Cadastre suas contas para calcular a meta diária.';
  document.getElementById('dailyInfo').textContent=info;
 }
@@ -278,13 +291,18 @@ function renderExpenses(){
    const rem=remaining(e),pct=e.amount?Math.min(100,Number(e.paid||0)/e.amount*100):0;
    const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<todayDate();
    const regular=ordered().filter(x=>x.kind!=='unique-debit'),idx=regular.findIndex(x=>x.id===e.id);
-   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):'Quitada'}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?'Quitada':money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
  }).join('');
 }
 function renderDebits(){
  const list=document.getElementById('debitList');
  const debits=data.incomes.filter(x=>Number(x.amount)<0).slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||''));
- list.innerHTML=debits.length?debits.map(x=>`<div class="item"><div><strong>Débito único — já pago</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR')}</small><small>Descontado dos ganhos líquidos; não gera saldo a pagar</small></div><div class="amount">${money(Math.abs(Number(x.amount)))}</div></div>`).join(''):'<div class="empty">Nenhum débito único registrado.</div>';
+ list.innerHTML=debits.length?debits.map(x=>{
+   const linked=x.settlement?data.expenses.find(e=>e.id===x.settlement.expenseId):null;
+   const title=esc(x.name||'Débito único — já pago');
+   const note=linked?'Quitou e protege a conta: '+esc(linked.name):'Descontado dos ganhos líquidos; não gera saldo a pagar';
+   return '<div class="item"><div><strong>'+title+'</strong><small>'+(x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR'))+'</small><small>'+note+'</small></div><div class="amount">'+money(Math.abs(Number(x.amount)))+'</div></div>';
+ }).join(''):'<div class="empty">Nenhum débito único registrado.</div>';
 }
 function renderIncomes(){
  const il=document.getElementById('incomeList');
@@ -393,6 +411,7 @@ function reversePaidAllocations(debitAmount){
      const original=Number(allocation.amount||0);
      const alreadyReversed=reversedAmountForAllocation(gain.id,allocation.expenseId);
      const available=Math.max(0,round(original-alreadyReversed));
+     if(expense.settledByDebitId)continue;
      const used=round(Math.min(left,available,Number(expense.paid||0)));
      if(used<=0.004)continue;
      expense.paid=round(Math.max(0,Number(expense.paid||0)-used));
@@ -406,30 +425,56 @@ function reversePaidAllocations(debitAmount){
 }
 document.getElementById('incomeForm').addEventListener('submit',ev=>{
  ev.preventDefault();
- const amount=round(document.getElementById('incomeAmount').value),day=document.getElementById('incomeDate').value||localToday();
+ const amount=round(document.getElementById('incomeAmount').value);
+ const day=document.getElementById('incomeDate').value||localToday();
  if(!Number.isFinite(amount)||Math.abs(amount)<0.005)return;
  const id=uid(),date=new Date().toISOString();
+ const name=document.getElementById('incomeDescription').value.trim();
+ const linkedId=document.getElementById('incomeExpenseLink').value;
  if(amount<0){
    const debitAmount=Math.abs(amount);
-   const reversal=reversePaidAllocations(debitAmount);
-   data.incomes.push({id,amount,day,date,type:'debit',reversals:reversal.reversals,
-     detail:'Débito único — descontado dos ganhos líquidos'+(reversal.restored>0?'; abatimentos anteriores revertidos: '+reversal.labels.join(', '):'')});
-   document.getElementById('allocation').textContent=
-     `Débito de ${money(debitAmount)} registrado. ${money(reversal.restored)} em pagamentos anteriores foram desfeitos e voltaram ao saldo das contas.`+
-     (reversal.unmatched>0.004?` ${money(reversal.unmatched)} não pôde ser revertido porque não havia pagamentos anteriores suficientes.`:'');
+   let linkedExpense=null,settlement=null,reversal;
+   if(linkedId){
+     linkedExpense=data.expenses.find(e=>e.id===linkedId&&!e.settledByDebitId);
+     if(!linkedExpense){alert('A conta selecionada não está mais disponível para quitação. Atualize a seleção e tente novamente.');return}
+     const balance=remaining(linkedExpense);
+     if(balance<=0.004||debitAmount+0.004<balance){
+       alert('Este débito não cobre 100% do saldo restante de '+linkedExpense.name+'. Para vincular e quitar a conta, informe pelo menos '+money(balance)+'. Nenhum lançamento foi registrado.');
+       return;
+     }
+     settlement={expenseId:linkedExpense.id,priorPaid:round(Number(linkedExpense.paid||0)),settledAmount:balance};
+     linkedExpense.paid=round(Number(linkedExpense.amount));
+     linkedExpense.settledByDebitId=id;
+     reversal=reversePaidAllocations(round(Math.max(0,debitAmount-balance)));
+   }else{
+     reversal=reversePaidAllocations(debitAmount);
+   }
+   const linkedName=linkedExpense?linkedExpense.name:'';
+   const detail=(name||linkedName||'Débito único')+(linkedExpense?' — quitação da conta':' — descontado dos ganhos líquidos')+
+     (reversal.restored>0?'; abatimentos anteriores revertidos: '+reversal.labels.join(', '):'');
+   data.incomes.push({id:id,amount:amount,day:day,date:date,type:'debit',name:name||linkedName,settledExpenseId:linkedExpense?linkedExpense.id:null,settlement:settlement,reversals:reversal.reversals,detail:detail});
+   document.getElementById('allocation').textContent=linkedExpense?
+     'Débito de '+money(debitAmount)+' registrado. A conta '+linkedName+' foi marcada como paga e protegida contra alterações posteriores.'+
+       (reversal.restored>0?' O excedente também reverteu '+money(reversal.restored)+' em pagamentos de outras contas.':''):
+     'Débito de '+money(debitAmount)+' registrado. '+money(reversal.restored)+' em pagamentos anteriores foram desfeitos e voltaram ao saldo das contas.'+
+       (reversal.unmatched>0.004?' '+money(reversal.unmatched)+' não pôde ser revertido porque não havia pagamentos anteriores suficientes.':'');
  }else{
    let left=amount,allocations=[],labels=[];
    for(const e of ordered()){
-     const rem=remaining(e);if(rem<=0.004)continue;
+     const rem=remaining(e);if(rem<=0.004||e.settledByDebitId)continue;
      const used=round(Math.min(left,rem));e.paid=round(Number(e.paid||0)+used);left=round(left-used);
-     allocations.push({expenseId:e.id,amount:used});labels.push(`${e.name}: ${money(used)}`);
+     allocations.push({expenseId:e.id,amount:used});labels.push(e.name+': '+money(used));
      if(left<=0.004)break;
    }
    const usedTotal=round(amount-left);
-   data.incomes.push({id,amount,day,date,type:'income',allocations,detail:labels.length?labels.join(' · ')+(left>0.004?` · saldo não alocado: ${money(left)}`:''):'Nenhuma conta em aberto; valor não alocado.'});
-   document.getElementById('allocation').textContent=usedTotal>0?`Distribuição: ${labels.join(' → ')}${left>0.004?` · Sobra sem conta: ${money(left)}`:''}`:'Não havia contas em aberto. O valor foi registrado, mas não abatido.';
+   data.incomes.push({id:id,amount:amount,day:day,date:date,type:'income',allocations:allocations,detail:labels.length?labels.join(' · ')+(left>0.004?' · saldo não alocado: '+money(left):''):'Nenhuma conta em aberto; valor não alocado.'});
+   document.getElementById('allocation').textContent=usedTotal>0?'Distribuição: '+labels.join(' → ')+(left>0.004?' · Sobra sem conta: '+money(left):''):'Não havia contas em aberto. O valor foi registrado, mas não abatido.';
  }
- save();document.getElementById('incomeAmount').value='';render();
+ save();
+ document.getElementById('incomeAmount').value='';
+ document.getElementById('incomeDescription').value='';
+ document.getElementById('incomeExpenseLink').value='';
+ render();
 });
 document.getElementById('expenseList').addEventListener('click',ev=>{
  const up=ev.target.dataset.up,down=ev.target.dataset.down,del=ev.target.dataset.deleteExpense;
@@ -439,7 +484,11 @@ document.getElementById('expenseList').addEventListener('click',ev=>{
    if(confirm('Excluir esta conta e seu saldo?')){
      data.expenses=data.expenses.filter(x=>x.id!==del);
      if(e.kind==='unique-debit'&&e.transactionId)data.incomes=data.incomes.filter(x=>x.id!==e.transactionId);
-     data.incomes.forEach(x=>{if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>a.expenseId!==del)});
+     data.incomes.forEach(x=>{
+       if(x.settledExpenseId===del){delete x.settledExpenseId;delete x.settlement;}
+       if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>a.expenseId!==del);
+       if(Array.isArray(x.reversals))x.reversals=x.reversals.filter(a=>a.expenseId!==del);
+     });
      save();render();
    }
  }
@@ -453,12 +502,24 @@ document.getElementById('incomeList').addEventListener('click',ev=>{
    x.allocations.forEach(a=>{
      const e=data.expenses.find(z=>z.id===a.expenseId);if(!e)return;
      const netAllocation=Math.max(0,round(Number(a.amount||0)-reversedAmountForAllocation(x.id,a.expenseId)));
-     e.paid=round(Math.max(0,Number(e.paid||0)-netAllocation));
+     if(e.settledByDebitId){
+       const settlementDebit=data.incomes.find(d=>d.id===e.settledByDebitId&&d.settlement);
+       if(settlementDebit)settlementDebit.settlement.priorPaid=round(Math.max(0,Number(settlementDebit.settlement.priorPaid||0)-netAllocation));
+     }else{
+       e.paid=round(Math.max(0,Number(e.paid||0)-netAllocation));
+     }
    });
    // Se o ganho for apagado, seus débitos vinculados não podem voltar a pagar a conta depois.
    data.incomes.filter(i=>Number(i.amount)<0&&Array.isArray(i.reversals)).forEach(debit=>{
      debit.reversals=debit.reversals.filter(reversal=>reversal.incomeId!==x.id);
    });
+ }
+ if(Number(x.amount)<0&&x.settlement){
+   const settled=data.expenses.find(e=>e.id===x.settlement.expenseId);
+   if(settled&&settled.settledByDebitId===x.id){
+     settled.paid=round(Number(x.settlement.priorPaid||0));
+     delete settled.settledByDebitId;
+   }
  }
  if(Number(x.amount)<0&&Array.isArray(x.reversals)){
    x.reversals.forEach(r=>{const e=data.expenses.find(z=>z.id===r.expenseId);if(e)e.paid=round(Number(e.paid||0)+Number(r.amount||0))});
@@ -656,12 +717,18 @@ function mergeBackup(imported){
    if(Array.isArray(item.allocations))item.allocations=item.allocations.map(allocation=>({
      ...allocation,expenseId:expenseMap.get(allocation.expenseId)||allocation.expenseId
    }));
+   if(item.settledExpenseId)item.settledExpenseId=expenseMap.get(item.settledExpenseId)||item.settledExpenseId;
+   if(item.settlement&&item.settlement.expenseId)item.settlement={...item.settlement,expenseId:expenseMap.get(item.settlement.expenseId)||item.settlement.expenseId};
+   if(Array.isArray(item.reversals))item.reversals=item.reversals.map(reversal=>({...reversal,expenseId:expenseMap.get(reversal.expenseId)||reversal.expenseId}));
    const existing=findById(data.incomes,item.id);
    if(existing){incomeMap.set(source.id,existing.id);kept.incomes++;continue}
    const equivalent=findEquivalent(data.incomes,item);
    if(equivalent){if(source.id)incomeMap.set(source.id,equivalent.id);kept.incomes++;continue}
    if(findById(data.incomes,item.id))item.id=uid();
    data.incomes.push(item);if(source.id)incomeMap.set(source.id,item.id);added.incomes++;
+ }
+ for(const expense of data.expenses){
+   if(expense.settledByDebitId&&incomeMap.has(expense.settledByDebitId))expense.settledByDebitId=incomeMap.get(expense.settledByDebitId);
  }
  for(const source of imported.workSessions){
    const item={...source,id:source.id||uid()};
