@@ -114,7 +114,7 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
           <div class="field"><label for="incomeDescription">Nome do débito único (opcional)</label><input id="incomeDescription" maxlength="70" placeholder="Ex.: Aluguel, parcela, mercado"></div>
           <div class="field"><label for="incomeExpenseLink">Vincular a uma conta (opcional)</label><select id="incomeExpenseLink" style="width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;background:#fff;color:#172033;font:inherit"><option value="">Não vincular a uma conta</option></select></div>
         </div>
-        <p class="hint">O vínculo só quita a conta se o débito cobrir todo o saldo restante. Uma conta quitada dessa forma fica protegida contra reversões de outros lançamentos.</p>
+        <p class="hint">Você também pode selecionar uma conta que já aparece como quitada pelos ganhos. Nesse caso, informe um débito único de pelo menos o valor total da conta para confirmar que ela foi realmente paga. Contas já marcadas como pagas não aparecem na lista.</p>
         <button type="submit">Registrar lançamento</button>
       </form>
       <div class="notice" id="allocation" aria-live="polite">Os abatimentos ou débitos aparecerão aqui.</div>
@@ -259,8 +259,12 @@ function remaining(e){return e.manualPaid?0:Math.max(0,round(Number(e.amount)-Nu
 function renderExpenseOptions(){
  const select=document.getElementById('incomeExpenseLink');if(!select)return;
  const current=select.value;
- const options=ordered().filter(e=>e.kind!=='unique-debit'&&!e.settledByDebitId&&remaining(e)>0.004);
- select.innerHTML='<option value="">Não vincular a uma conta</option>'+options.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+' — falta '+money(remaining(e))+'</option>').join('');
+ const options=ordered().filter(e=>e.kind!=='unique-debit'&&!e.settledByDebitId&&!e.manualPaid);
+ select.innerHTML='<option value="">Não vincular a uma conta</option>'+options.map(e=>{
+   const balance=remaining(e);
+   const label=balance>0.004?'falta '+money(balance):'quitada pelos ganhos — confirmar pagamento de '+money(e.amount);
+   return '<option value="'+esc(e.id)+'">'+esc(e.name)+' — '+label+'</option>';
+ }).join('');
  if(options.some(e=>e.id===current))select.value=current;
 }
 
@@ -438,14 +442,23 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
      linkedExpense=data.expenses.find(e=>e.id===linkedId&&!e.settledByDebitId);
      if(!linkedExpense){alert('A conta selecionada não está mais disponível para quitação. Atualize a seleção e tente novamente.');return}
      const balance=remaining(linkedExpense);
-     if(balance<=0.004||debitAmount+0.004<balance){
+     const alreadyCovered=balance<=0.004;
+     const requiredAmount=alreadyCovered?round(Number(linkedExpense.amount||0)):balance;
+     if(alreadyCovered&&debitAmount+0.004<requiredAmount){
+       alert('A conta '+linkedExpense.name+' já foi coberta pelos ganhos, mas ainda não foi confirmada como paga. Para confirmar o pagamento, informe um débito único de pelo menos '+money(requiredAmount)+'. Nenhum lançamento foi registrado.');
+       return;
+     }
+     if(!alreadyCovered&&debitAmount+0.004<balance){
        alert('Este débito não cobre 100% do saldo restante de '+linkedExpense.name+'. Para vincular e quitar a conta, informe pelo menos '+money(balance)+'. Nenhum lançamento foi registrado.');
        return;
      }
      settlement={expenseId:linkedExpense.id,priorPaid:round(Number(linkedExpense.paid||0)),settledAmount:balance};
      linkedExpense.paid=round(Number(linkedExpense.amount));
      linkedExpense.settledByDebitId=id;
-     reversal=reversePaidAllocations(round(Math.max(0,debitAmount-balance)));
+     // Se os ganhos já cobriram a conta, o débito apenas confirma o pagamento real.
+     // Não reverta esses abatimentos novamente nem reabra outras contas.
+     reversal=alreadyCovered?{reversals:[],restored:0,unmatched:0,labels:[]}:
+       reversePaidAllocations(round(Math.max(0,debitAmount-balance)));
    }else{
      reversal=reversePaidAllocations(debitAmount);
    }
@@ -454,7 +467,7 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
      (reversal.restored>0?'; abatimentos anteriores revertidos: '+reversal.labels.join(', '):'');
    data.incomes.push({id:id,amount:amount,day:day,date:date,type:'debit',name:name||linkedName,settledExpenseId:linkedExpense?linkedExpense.id:null,settlement:settlement,reversals:reversal.reversals,detail:detail});
    document.getElementById('allocation').textContent=linkedExpense?
-     'Débito de '+money(debitAmount)+' registrado. A conta '+linkedName+' foi marcada como paga e protegida contra alterações posteriores.'+
+     (remaining(linkedExpense)<=0.004?'Pagamento de '+linkedName+' confirmado com o débito de '+money(debitAmount)+'. A conta permanece quitada e protegida contra reversões.':'Débito de '+money(debitAmount)+' registrado. A conta '+linkedName+' foi marcada como paga e protegida contra alterações posteriores.')+
        (reversal.restored>0?' O excedente também reverteu '+money(reversal.restored)+' em pagamentos de outras contas.':''):
      'Débito de '+money(debitAmount)+' registrado. '+money(reversal.restored)+' em pagamentos anteriores foram desfeitos e voltaram ao saldo das contas.'+
        (reversal.unmatched>0.004?' '+money(reversal.unmatched)+' não pôde ser revertido porque não havia pagamentos anteriores suficientes.':'');
