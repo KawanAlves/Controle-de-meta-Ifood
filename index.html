@@ -255,7 +255,7 @@ function save(){
  if(el)el.textContent=storageAvailable?'Seus dados estão sendo salvos neste navegador.':'O navegador não permitiu salvar os dados. Abra o aplicativo pelo endereço HTTPS e tente novamente.';
 }
 function ordered(){return [...data.expenses].sort((a,b)=>(a.kind==='unique-debit'?1:0)-(b.kind==='unique-debit'?1:0)||(Number(a.order??0)-Number(b.order??0))||(a.created||0)-(b.created||0))}
-function remaining(e){return Math.max(0,round(Number(e.amount)-Number(e.paid||0)))}
+function remaining(e){return e.manualPaid?0:Math.max(0,round(Number(e.amount)-Number(e.paid||0)))}
 function renderExpenseOptions(){
  const select=document.getElementById('incomeExpenseLink');if(!select)return;
  const current=select.value;
@@ -288,10 +288,10 @@ function renderExpenses(){
  const list=document.getElementById('expenseList'),all=ordered().filter(e=>e.kind!=='unique-debit');
  if(!all.length){list.innerHTML='<div class="empty">Nenhuma conta cadastrada ainda.</div>';return}
  list.innerHTML=all.map(e=>{
-   const rem=remaining(e),pct=e.amount?Math.min(100,Number(e.paid||0)/e.amount*100):0;
+   const rem=remaining(e),paidShown=e.manualPaid?Number(e.amount):Number(e.paid||0),pct=e.amount?Math.min(100,paidShown/e.amount*100):0;
    const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<todayDate();
    const regular=ordered().filter(x=>x.kind!=='unique-debit'),idx=regular.findIndex(x=>x.id===e.id);
-   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(e.paid)} pago de ${money(e.amount)} · falta ${money(rem)}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId||e.manualPaid?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(paidShown)} pago de ${money(e.amount)} · falta ${money(rem)}${e.manualPaid?' · marcada manualmente como paga':''}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId||e.manualPaid?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="secondary" data-toggle-manual-paid="${e.id}">${e.manualPaid?'Desfazer marcação':'Marcar como paga'}</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
  }).join('');
 }
 function renderDebits(){
@@ -411,7 +411,7 @@ function reversePaidAllocations(debitAmount){
      const original=Number(allocation.amount||0);
      const alreadyReversed=reversedAmountForAllocation(gain.id,allocation.expenseId);
      const available=Math.max(0,round(original-alreadyReversed));
-     if(expense.settledByDebitId)continue;
+     if(expense.settledByDebitId||expense.manualPaid)continue;
      const used=round(Math.min(left,available,Number(expense.paid||0)));
      if(used<=0.004)continue;
      expense.paid=round(Math.max(0,Number(expense.paid||0)-used));
@@ -477,6 +477,20 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
  render();
 });
 document.getElementById('expenseList').addEventListener('click',ev=>{
+ const manualButton=ev.target.closest('[data-toggle-manual-paid]');
+ if(manualButton){
+   const id=manualButton.dataset.toggleManualPaid,e=data.expenses.find(x=>x.id===id);if(!e)return;
+   if(e.manualPaid){
+     e.paid=round(Number(e.manualPaidPriorPaid||0));
+     delete e.manualPaid;delete e.manualPaidPriorPaid;
+   }else{
+     if(e.settledByDebitId){alert('Esta conta já está protegida pelo débito único que a quitou.');return}
+     e.manualPaidPriorPaid=round(Number(e.paid||0));
+     e.paid=round(Number(e.amount||0));
+     e.manualPaid=true;
+   }
+   save();render();return;
+ }
  const up=ev.target.dataset.up,down=ev.target.dataset.down,del=ev.target.dataset.deleteExpense;
  if(up){moveExpense(up,-1);return}if(down){moveExpense(down,1);return}
  if(del){
@@ -502,7 +516,9 @@ document.getElementById('incomeList').addEventListener('click',ev=>{
    x.allocations.forEach(a=>{
      const e=data.expenses.find(z=>z.id===a.expenseId);if(!e)return;
      const netAllocation=Math.max(0,round(Number(a.amount||0)-reversedAmountForAllocation(x.id,a.expenseId)));
-     if(e.settledByDebitId){
+     if(e.manualPaid){
+       e.manualPaidPriorPaid=round(Math.max(0,Number(e.manualPaidPriorPaid||0)-netAllocation));
+     }else if(e.settledByDebitId){
        const settlementDebit=data.incomes.find(d=>d.id===e.settledByDebitId&&d.settlement);
        if(settlementDebit)settlementDebit.settlement.priorPaid=round(Math.max(0,Number(settlementDebit.settlement.priorPaid||0)-netAllocation));
      }else{
@@ -524,7 +540,9 @@ document.getElementById('incomeList').addEventListener('click',ev=>{
  if(Number(x.amount)<0&&Array.isArray(x.reversals)){
    x.reversals.forEach(r=>{
      const e=data.expenses.find(z=>z.id===r.expenseId);if(!e)return;
-     if(e.settledByDebitId){
+     if(e.manualPaid){
+       e.manualPaidPriorPaid=round(Number(e.manualPaidPriorPaid||0)+Number(r.amount||0));
+     }else if(e.settledByDebitId){
        const settlementDebit=data.incomes.find(d=>d.id===e.settledByDebitId&&d.settlement);
        if(settlementDebit)settlementDebit.settlement.priorPaid=round(Number(settlementDebit.settlement.priorPaid||0)+Number(r.amount||0));
      }else{
