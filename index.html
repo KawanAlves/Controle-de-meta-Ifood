@@ -291,7 +291,7 @@ function renderExpenses(){
    const rem=remaining(e),paidShown=e.manualPaid?Number(e.amount):Number(e.paid||0),pct=e.amount?Math.min(100,paidShown/e.amount*100):0;
    const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<todayDate();
    const regular=ordered().filter(x=>x.kind!=='unique-debit'),idx=regular.findIndex(x=>x.id===e.id);
-   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId||e.manualPaid?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(paidShown)} pago de ${money(e.amount)} · falta ${money(rem)}${e.manualPaid?' · marcada manualmente como paga':''}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId||e.manualPaid?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="secondary" data-toggle-manual-paid="${e.id}">${e.manualPaid?'Desfazer marcação':'Marcar como paga'}</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId||e.manualPaid?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(paidShown)} pago de ${money(e.amount)} · falta ${money(rem)}${e.manualPaid?' · marcada manualmente como paga':''}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId||e.manualPaid?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="secondary" data-toggle-manual-paid="${e.id}" ${e.settledByDebitId?'disabled':''}>${e.manualPaid?'Desfazer marcação':e.settledByDebitId?'Paga e protegida':'Marcar como paga'}</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
  }).join('');
 }
 function renderDebits(){
@@ -730,6 +730,11 @@ function mergeBackup(imported){
    if(existing){
      // Mesmo ID identifica a mesma conta; conserva o registro local e o maior valor já pago.
      existing.paid=Math.max(Number(existing.paid||0),Number(item.paid||0));
+     if(item.manualPaid&&!existing.manualPaid){
+       existing.manualPaid=true;
+       existing.manualPaidPriorPaid=round(Number(item.manualPaidPriorPaid||0));
+       existing.paid=round(Number(existing.amount||item.amount||0));
+     }
      expenseMap.set(item.id,existing.id);kept.expenses++;continue;
    }
    const equivalent=findEquivalent(data.expenses,item);
