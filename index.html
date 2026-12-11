@@ -61,7 +61,7 @@ dialog#debitUseDialog::backdrop{background:#10182899}
 
 <section class="stats">
   <div class="stat"><span>Total que ainda falta pagar</span><strong id="remaining">R$ 0,00</strong></div>
-  <div class="stat"><span>Meta diária necessária</span><strong id="daily">R$ 0,00</strong></div>
+  <div class="stat"><span>Meta diária necessária</span><strong id="daily">R$ 0,00</strong><small id="dailyDeliveries" style="display:block;color:#2458d3;font-weight:650;margin-top:5px">0 entregas a R$ 7,00 cada</small></div>
   <div class="stat"><span>Ganhos líquidos registrados</span><strong id="netGains">R$ 0,00</strong></div>
   <div class="stat"><span>Próximo vencimento</span><strong id="nextDue">—</strong></div>
 </section>
@@ -306,7 +306,10 @@ function render(){
  const today=todayDate();document.getElementById('today').textContent=today.toLocaleDateString('pt-BR');
  const open=ordered().filter(e=>remaining(e)>0.004),total=round(open.reduce((s,e)=>s+remaining(e),0));
  document.getElementById('remaining').textContent=money(total);
- document.getElementById('daily').textContent=money(dailyGoal());
+ const daily=dailyGoal();
+ document.getElementById('daily').textContent=money(daily);
+ const deliveries=Math.ceil(daily/7);
+ document.getElementById('dailyDeliveries').textContent=deliveries+' '+(deliveries===1?'entrega':'entregas')+' a R$ 7,00 cada';
  document.getElementById('netGains').textContent=money(netGains());
  const dueOpen=open.filter(e=>e.due).sort((a,b)=>a.due.localeCompare(b.due));
  document.getElementById('nextDue').textContent=dueOpen.length?fmtDate(dueOpen[0].due):'Tudo quitado';
