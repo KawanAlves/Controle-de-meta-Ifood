@@ -118,10 +118,14 @@ dialog#debitUseDialog::backdrop{background:#10182899}
           <div class="field"><label for="incomeDate">Data</label><input id="incomeDate" type="date" required></div>
         </div>
         <div class="row" style="margin-top:9px">
-          <div class="field"><label for="incomeDescription">Nome do débito único (opcional)</label><input id="incomeDescription" maxlength="70" placeholder="Ex.: Aluguel, parcela, mercado"></div>
+          <div class="field"><label for="incomeDescription">Descrição (opcional)</label><input id="incomeDescription" maxlength="70" placeholder="Ex.: Aluguel, parcela, mercado"></div>
           <div class="field"><label for="incomeExpenseLink">Vincular a uma conta (opcional)</label><select id="incomeExpenseLink" style="width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;background:#fff;color:#172033;font:inherit"><option value="">Não vincular a uma conta</option></select></div>
         </div>
-        <p class="hint">Você também pode selecionar uma conta que já aparece como quitada pelos ganhos. Nesse caso, informe um débito único de pelo menos o valor total da conta para confirmar que ela foi realmente paga. Contas já marcadas como pagas não aparecem na lista.</p>
+        <div class="row" style="margin-top:9px">
+          <div class="field"><label for="incomeDebitType">Se o valor for negativo</label><select id="incomeDebitType" style="width:100%;padding:11px;border:1px solid #d8deea;border-radius:9px;background:#fff;color:#172033;font:inherit"><option value="expense">Gasto real — dinheiro que saiu</option><option value="reserved">Reservado para pagar uma conta</option></select></div>
+        </div>
+        <p class="hint">Use “Gasto real” para despesas que já foram pagas e devem reduzir os ganhos líquidos. Use “Reservado” para dinheiro que você separou para uma conta: ele continua compondo os ganhos líquidos e poderá ser abatido quando você marcar a conta como paga. Valores positivos continuam sendo registrados como ganhos normalmente.</p>
+        <p class="hint">Para usar reservas, marque a conta como paga e selecione os débitos reservados que deseja utilizar.</p>
         <button type="submit">Registrar lançamento</button>
       </form>
       <div class="notice" id="allocation" aria-live="polite">Os abatimentos ou débitos aparecerão aqui.</div>
@@ -258,7 +262,8 @@ function load(){
          if(Number(x.amount)<0){
            delete x.expenseId;
            x.type='debit';
-           x.detail='Débito único já pago — descontado dos ganhos líquidos';
+           if(!x.debitKind)x.debitKind='expense';
+           if(!x.detail)x.detail=x.debitKind==='reserved'?'Valor reservado para pagar uma conta — mantido nos ganhos líquidos':'Gasto real — descontado dos ganhos líquidos';
          }
          if(Array.isArray(x.allocations))x.allocations=x.allocations.filter(a=>!oldDebitExpenseIds.has(a.expenseId));
        });
@@ -291,7 +296,11 @@ function dailyGoal(){
  if(!open.length)return 0;
  return open.reduce((sum,e)=>sum+remaining(e)/Math.max(1,daysUntil(e.due)),0);
 }
-function netGains(){return round(data.incomes.reduce((s,x)=>s+Number(x.amount||0),0))}
+function incomeContribution(x){
+ const amount=Number(x.amount||0);
+ return amount<0&&x.debitKind==='reserved'?Math.abs(amount):amount;
+}
+function netGains(){return round(data.incomes.reduce((s,x)=>s+incomeContribution(x),0))}
 function render(){
  document.getElementById('storageNotice').textContent=storageAvailable?'Seus dados estão sendo salvos neste navegador.':'Aviso: o navegador bloqueou o salvamento. Abra pelo endereço HTTPS.';
  const today=todayDate();document.getElementById('today').textContent=today.toLocaleDateString('pt-BR');
@@ -326,14 +335,15 @@ function openDebitUseDialog(expense){
  const dialog=document.getElementById('debitUseDialog');
  if(!dialog||typeof dialog.showModal!=='function'){alert('Este navegador não oferece suporte à janela de abatimento.');return}
  pendingManualPaymentExpenseId=expense.id;
- const debits=data.incomes.filter(x=>Number(x.amount)<0&&debitAvailableAmount(x)>0.004)
+ const debits=data.incomes.filter(x=>Number(x.amount)<0&&x.debitKind==='reserved'&&debitAvailableAmount(x)>0.004&&remaining(expense)>0.004)
    .slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||''));
  document.getElementById('debitUseTitle').textContent='Marcar '+expense.name+' como paga';
- document.getElementById('debitUseIntro').textContent='A conta será marcada como paga. Escolha os débitos únicos que deseja usar como reserva. Você pode usar apenas parte de cada um; o restante continuará disponível. O uso da reserva não altera novamente os ganhos líquidos.';
+ const balance=remaining(expense);
+ document.getElementById('debitUseIntro').textContent='Saldo que falta nesta conta: '+money(balance)+'. Escolha os valores reservados que deseja usar. Você pode usar apenas parte de cada reserva; o restante continuará disponível. O uso não altera novamente os ganhos líquidos.';
  const host=document.getElementById('debitUseOptions');
  host.innerHTML=debits.length?debits.map(d=>{
-   const available=debitAvailableAmount(d),date=d.day?fmtDate(d.day):new Date(d.date).toLocaleDateString('pt-BR');
-   return '<div class="debit-use-row"><label><input type="checkbox" data-use-debit="'+esc(d.id)+'"> <span><strong>'+esc(d.name||'Débito único')+'</strong><small>'+date+' · disponível: '+money(available)+'</small></span></label><input type="number" min="0.01" max="'+available+'" step="0.01" value="'+available.toFixed(2)+'" data-use-amount="'+esc(d.id)+'" disabled aria-label="Valor a usar deste débito"></div>';
+   const available=Math.min(debitAvailableAmount(d),remaining(expense)),date=d.day?fmtDate(d.day):new Date(d.date).toLocaleDateString('pt-BR');
+   return '<div class="debit-use-row"><label><input type="checkbox" data-use-debit="'+esc(d.id)+'"> <span><strong>'+esc(d.name||'Reserva para conta')+'</strong><small>'+date+' · disponível: '+money(debitAvailableAmount(d))+'</small></span></label><input type="number" min="0.01" max="'+available+'" step="0.01" value="'+available.toFixed(2)+'" data-use-amount="'+esc(d.id)+'" disabled aria-label="Valor a usar desta reserva"></div>';
  }).join(''):'<div class="empty">Não há saldo disponível em débitos únicos. Você ainda pode confirmar a conta como paga sem usar uma reserva.</div>';
  host.querySelectorAll('[data-use-debit]').forEach(check=>check.addEventListener('change',()=>{
    const input=host.querySelector('[data-use-amount="'+check.dataset.useDebit+'"]');
@@ -357,7 +367,7 @@ function confirmManualPayment(){
  if(!expense||expense.manualPaid||expense.settledByDebitId)return;
  const host=document.getElementById('debitUseOptions'),selected=[];
  for(const check of host.querySelectorAll('[data-use-debit]:checked')){
-   const debit=data.incomes.find(x=>x.id===check.dataset.useDebit&&Number(x.amount)<0);
+   const debit=data.incomes.find(x=>x.id===check.dataset.useDebit&&Number(x.amount)<0&&x.debitKind==='reserved');
    const input=host.querySelector('[data-use-amount="'+check.dataset.useDebit+'"]');
    const amount=round(input?.value);
    if(!debit||!Number.isFinite(amount)||amount<=0||amount>debitAvailableAmount(debit)+0.004){
@@ -366,7 +376,8 @@ function confirmManualPayment(){
    selected.push({debit,amount});
  }
  const totalUsed=round(selected.reduce((sum,x)=>sum+x.amount,0));
- if(totalUsed>Number(expense.amount)+0.004){alert('O total usado dos débitos únicos não pode superar o valor da conta.');return}
+ const balanceBeforePayment=remaining(expense);
+ if(totalUsed>balanceBeforePayment+0.004){alert('O total usado das reservas não pode superar o saldo que falta nesta conta ('+money(balanceBeforePayment)+').');return}
  expense.manualPaidPriorPaid=round(Number(expense.paid||0));
  expense.paid=round(Number(expense.amount||0));
  expense.manualPaid=true;
@@ -390,18 +401,19 @@ function renderDebits(){
    const linked=x.settlement?data.expenses.find(e=>e.id===x.settlement.expenseId):null;
    const title=esc(x.name||'Débito único — já pago');
    const used=debitUsedAmount(x),available=debitAvailableAmount(x);
-   const note=linked?'Quitou e protege a conta: '+esc(linked.name):'Reserva descontada dos ganhos líquidos; não gera saldo a pagar';
-   const usage=used>0.004?'<small>Usado em contas: '+money(used)+' · disponível: '+money(available)+'</small>':'<small>Disponível para usar: '+money(available)+'</small>';
+   const isReserved=x.debitKind==='reserved';
+   const note=linked?'Quitou e protege a conta: '+esc(linked.name):(isReserved?'Reserva para pagar conta — continua nos ganhos líquidos':'Gasto real — reduz os ganhos líquidos');
+   const usage=isReserved?(used>0.004?'<small>Usado em contas: '+money(used)+' · disponível: '+money(available)+'</small>':'<small>Disponível para usar: '+money(available)+'</small>'):'';
    return '<div class="item"><div><strong>'+title+'</strong><small>'+(x.day?fmtDate(x.day):new Date(x.date).toLocaleDateString('pt-BR'))+'</small><small>'+note+'</small>'+usage+'</div><div class="amount">'+money(Math.abs(Number(x.amount)))+'</div></div>';
  }).join(''):'<div class="empty">Nenhum débito único registrado.</div>';
 }
 function renderIncomes(){
  const il=document.getElementById('incomeList');
  il.innerHTML=data.incomes.length?data.incomes.slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||'')).map(x=>{
-   const positive=Number(x.amount)>=0;
-   return `<div class="item"><div><strong class="${positive?'paid':''}">${positive?'+':'−'}${money(Math.abs(Number(x.amount)))}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail|| (positive?'Ganho registrado':'Débito único'))}</small></div><div class="item-actions"><button class="danger" data-delete-income="${x.id}">Excluir</button></div></div>`;
+   const positive=Number(x.amount)>=0,reserve=Number(x.amount)<0&&x.debitKind==='reserved';
+   return `<div class="item"><div><strong class="${positive||reserve?'paid':''}">${reserve?'+':positive?'+':'−'}${money(Math.abs(Number(x.amount)))}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail|| (positive?'Ganho registrado':reserve?'Reserva para conta':'Gasto real'))}</small></div><div class="item-actions"><button class="danger" data-delete-income="${x.id}">Excluir</button></div></div>`;
  }).join(''):'<div class="empty">Nenhum lançamento registrado.</div>';
- const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=round((byDay[day]||0)+Number(x.amount||0))});
+ const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=round((byDay[day]||0)+incomeContribution(x))});
  const days=Object.keys(byDay).sort();
  document.getElementById('dailyIncomeSummary').innerHTML=days.length?days.reverse().map(day=>`<div class="item"><div><strong>${fmtDate(day)}</strong><small>Resultado líquido do dia</small></div><div class="amount ${byDay[day]>=0?'paid':''}">${money(byDay[day])}</div></div>`).join(''):'<div class="empty">Seus ganhos diários aparecerão aqui.</div>';
 }
@@ -426,8 +438,8 @@ function fmtHours(h){
  return `${hh}h${String(mm).padStart(2,'0')}`;
 }
 function hoursForDay(day){return data.workSessions.filter(s=>s.day===day).reduce((sum,s)=>sum+sessionHours(s),0)}
-function grossGains(){return round(data.incomes.filter(x=>Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0))}
-function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day&&Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0))}
+function grossGains(){return round(data.incomes.reduce((sum,x)=>sum+(Number(x.amount)>0?Number(x.amount):(Number(x.amount)<0&&x.debitKind==='reserved'?Math.abs(Number(x.amount)):0)),0))}
+function netForDay(day){return round(data.incomes.filter(x=>(x.day||(x.date||'').slice(0,10))===day).reduce((sum,x)=>sum+(Number(x.amount)>0?Number(x.amount):(Number(x.amount)<0&&x.debitKind==='reserved'?Math.abs(Number(x.amount)):0)),0))}
 function renderWork(){
  const totalHours=data.workSessions.reduce((s,x)=>s+sessionHours(x),0),net=grossGains();
  document.getElementById('totalHours').textContent=fmtHours(totalHours);
@@ -514,6 +526,12 @@ function reversePaidAllocations(debitAmount){
  }
  return {reversals,restored:round(debitAmount-left),unmatched:left,labels};
 }
+document.getElementById('incomeDebitType').addEventListener('change',()=>{
+ const reserved=document.getElementById('incomeDebitType').value==='reserved';
+ const link=document.getElementById('incomeExpenseLink');
+ if(reserved)link.value='';
+ link.disabled=reserved;
+});
 document.getElementById('incomeForm').addEventListener('submit',ev=>{
  ev.preventDefault();
  const amount=round(document.getElementById('incomeAmount').value);
@@ -522,7 +540,12 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
  const id=uid(),date=new Date().toISOString();
  const name=document.getElementById('incomeDescription').value.trim();
  const linkedId=document.getElementById('incomeExpenseLink').value;
- if(amount<0){
+ const debitKind=document.getElementById('incomeDebitType').value||'expense';
+ if(amount<0&&debitKind==='reserved'){
+   if(linkedId){alert('Uma reserva não deve ser vinculada diretamente. Selecione a conta ao marcar o pagamento.');return}
+   data.incomes.push({id:id,amount:amount,day:day,date:date,type:'debit',debitKind:'reserved',name:name||'Reserva para conta',detail:(name||'Reserva para conta')+' — valor reservado; continua nos ganhos líquidos'});
+   document.getElementById('allocation').textContent='Reserva de '+money(Math.abs(amount))+' registrada. Esse valor continua compondo os ganhos líquidos e poderá ser usado ao marcar uma conta como paga.';
+ }else if(amount<0){
    const debitAmount=Math.abs(amount);
    let linkedExpense=null,settlement=null,reversal;
    if(linkedId){
@@ -552,7 +575,7 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
    const linkedName=linkedExpense?linkedExpense.name:'';
    const detail=(name||linkedName||'Débito único')+(linkedExpense?' — quitação da conta':' — descontado dos ganhos líquidos')+
      (reversal.restored>0?'; abatimentos anteriores revertidos: '+reversal.labels.join(', '):'');
-   data.incomes.push({id:id,amount:amount,day:day,date:date,type:'debit',name:name||linkedName,settledExpenseId:linkedExpense?linkedExpense.id:null,settlement:settlement,reversals:reversal.reversals,detail:detail});
+   data.incomes.push({id:id,amount:amount,day:day,date:date,type:'debit',debitKind:'expense',name:name||linkedName,settledExpenseId:linkedExpense?linkedExpense.id:null,settlement:settlement,reversals:reversal.reversals,detail:detail});
    document.getElementById('allocation').textContent=linkedExpense?
      (remaining(linkedExpense)<=0.004?'Pagamento de '+linkedName+' confirmado com o débito de '+money(debitAmount)+'. A conta permanece quitada e protegida contra reversões.':'Débito de '+money(debitAmount)+' registrado. A conta '+linkedName+' foi marcada como paga e protegida contra alterações posteriores.')+
        (reversal.restored>0?' O excedente também reverteu '+money(reversal.restored)+' em pagamentos de outras contas.':''):
@@ -574,6 +597,8 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
  document.getElementById('incomeAmount').value='';
  document.getElementById('incomeDescription').value='';
  document.getElementById('incomeExpenseLink').value='';
+ document.getElementById('incomeDebitType').value='expense';
+ document.getElementById('incomeExpenseLink').disabled=false;
  render();
 });
 document.getElementById('expenseList').addEventListener('click',ev=>{
@@ -776,14 +801,14 @@ function printReport(title,prefix,months,pages){
 function buildAccountsReport(months){
  const pages=months.map((month,index)=>{
    const entries=data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).slice().sort((a,b)=>(a.day||a.date||'').localeCompare(b.day||b.date||''));
-   const positive=round(entries.filter(x=>Number(x.amount)>0).reduce((s,x)=>s+Number(x.amount),0));
-   const debits=round(Math.abs(entries.filter(x=>Number(x.amount)<0).reduce((s,x)=>s+Number(x.amount),0)));
+   const positive=round(entries.reduce((s,x)=>s+(Number(x.amount)>0?Number(x.amount):(Number(x.amount)<0&&x.debitKind==='reserved'?Math.abs(Number(x.amount)):0)),0));
+   const debits=round(Math.abs(entries.filter(x=>Number(x.amount)<0&&x.debitKind!=='reserved').reduce((s,x)=>s+Number(x.amount),0)));
    const net=round(positive-debits);
    const allocated=round(entries.reduce((s,x)=>s+(Array.isArray(x.allocations)?x.allocations.reduce((a,v)=>a+Number(v.amount||0),0):0),0));
    const accounts=ordered().filter(e=>e.kind!=='unique-debit');
    const accountRows=accounts.length?accounts.map(e=>'<tr><td>'+esc(e.name)+'</td><td>'+money(e.amount)+'</td><td>'+money(e.paid||0)+'</td><td>'+money(remaining(e))+'</td><td>'+(e.due?fmtDate(e.due):'—')+'</td></tr>').join(''):'<tr><td colspan="5">Nenhuma conta cadastrada.</td></tr>';
-   const incomeRows=entries.length?entries.map(x=>'<tr><td>'+fmtDate(x.day||(x.date||'').slice(0,10))+'</td><td class="'+(Number(x.amount)>=0?'positive':'negative')+'">'+(Number(x.amount)>=0?'+':'−')+money(Math.abs(Number(x.amount)))+'</td><td>'+esc(x.detail||(Number(x.amount)<0?'Débito único':'Ganho registrado'))+'</td></tr>').join(''):'<tr><td colspan="3">Nenhum lançamento neste mês.</td></tr>';
-   return '<section class="print-page"><h1>Contas e ganhos</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Ganhos positivos no mês</small><strong>'+money(positive)+'</strong></div><div class="report-stat"><small>Débitos únicos no mês</small><strong>'+money(debits)+'</strong></div><div class="report-stat"><small>Resultado líquido do mês</small><strong>'+money(net)+'</strong></div></div><div class="report-stats"><div class="report-stat"><small>Abatido nas contas no mês</small><strong>'+money(allocated)+'</strong></div><div class="report-stat"><small>Saldo atual das contas</small><strong>'+money(accounts.reduce((s,e)=>s+remaining(e),0))+'</strong></div><div class="report-stat"><small>Meta diária atual</small><strong>'+money(dailyGoal())+'</strong></div></div><h2>Contas cadastradas — posição atual na data da exportação</h2><table><thead><tr><th>Conta</th><th>Valor</th><th>Pago</th><th>Restante</th><th>Vencimento</th></tr></thead><tbody>'+accountRows+'</tbody></table><h2>Lançamentos do mês</h2><table><thead><tr><th>Data</th><th>Valor</th><th>Descrição / distribuição</th></tr></thead><tbody>'+incomeRows+'</tbody></table><p class="muted">Os lançamentos e totais desta página correspondem ao mês selecionado. A tabela de contas mostra a situação atual no momento da exportação, não um histórico retroativo de saldos.</p></section>';
+   const incomeRows=entries.length?entries.map(x=>{const reserve=Number(x.amount)<0&&x.debitKind==='reserved';return '<tr><td>'+fmtDate(x.day||(x.date||'').slice(0,10))+'</td><td class="'+(Number(x.amount)>=0||reserve?'positive':'negative')+'">'+(reserve||Number(x.amount)>=0?'+':'−')+money(Math.abs(Number(x.amount)))+'</td><td>'+esc(x.detail||(reserve?'Reserva para conta':Number(x.amount)<0?'Gasto real':'Ganho registrado'))+'</td></tr>'}).join(''):'<tr><td colspan="3">Nenhum lançamento neste mês.</td></tr>';
+   return '<section class="print-page"><h1>Contas e ganhos</h1><p><strong>'+esc(monthLabel(month))+'</strong> · Página '+(index+1)+' de '+months.length+'</p><div class="report-stats"><div class="report-stat"><small>Ganhos + reservas no mês</small><strong>'+money(positive)+'</strong></div><div class="report-stat"><small>Gastos efetivos no mês</small><strong>'+money(debits)+'</strong></div><div class="report-stat"><small>Resultado líquido do mês</small><strong>'+money(net)+'</strong></div></div><div class="report-stats"><div class="report-stat"><small>Abatido nas contas no mês</small><strong>'+money(allocated)+'</strong></div><div class="report-stat"><small>Saldo atual das contas</small><strong>'+money(accounts.reduce((s,e)=>s+remaining(e),0))+'</strong></div><div class="report-stat"><small>Meta diária atual</small><strong>'+money(dailyGoal())+'</strong></div></div><h2>Contas cadastradas — posição atual na data da exportação</h2><table><thead><tr><th>Conta</th><th>Valor</th><th>Pago</th><th>Restante</th><th>Vencimento</th></tr></thead><tbody>'+accountRows+'</tbody></table><h2>Lançamentos do mês</h2><table><thead><tr><th>Data</th><th>Valor</th><th>Descrição / distribuição</th></tr></thead><tbody>'+incomeRows+'</tbody></table><p class="muted">Os lançamentos e totais desta página correspondem ao mês selecionado. A tabela de contas mostra a situação atual no momento da exportação, não um histórico retroativo de saldos.</p></section>';
  });
  printReport('Contas e ganhos','contas-e-ganhos',months,pages);
 }
@@ -792,7 +817,7 @@ function buildWorkReport(months){
    const sessions=data.workSessions.filter(s=>monthKey(s.day)===month).slice().sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
    const days=[...new Set(sessions.map(s=>s.day))].sort();
    const totalHours=sessions.reduce((sum,s)=>sum+sessionHours(s),0);
-   const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month&&Number(x.amount)>0).reduce((sum,x)=>sum+Number(x.amount),0));
+   const net=round(data.incomes.filter(x=>monthKey(x.day||(x.date||'').slice(0,10))===month).reduce((sum,x)=>sum+(Number(x.amount)>0?Number(x.amount):(Number(x.amount)<0&&x.debitKind==='reserved'?Math.abs(Number(x.amount)):0)),0));
    const rate=totalHours?net/totalHours:0;
    const rows=sessions.length?sessions.map(s=>'<tr><td>'+fmtDate(s.day)+'</td><td>'+esc(s.start)+'</td><td>'+esc(s.end)+'</td><td>'+(s.breakStart&&s.breakEnd?esc(s.breakStart)+'–'+esc(s.breakEnd)+' ('+fmtHours(Number(s.breakMinutes||0)/60)+')':'—')+'</td><td>'+fmtHours(sessionHours(s))+'</td></tr>').join(''):'<tr><td colspan="5">Nenhuma jornada registrada neste mês.</td></tr>';
    const dailyRows=days.length?days.map(day=>{const h=sessions.filter(s=>s.day===day).reduce((sum,s)=>sum+sessionHours(s),0);const g=netForDay(day);return '<tr><td>'+fmtDate(day)+'</td><td>'+fmtHours(h)+'</td><td>'+money(g)+'</td><td>'+money(h?g/h:0)+'/h</td></tr>'}).join(''):'<tr><td colspan="4">Sem resumo diário.</td></tr>';
