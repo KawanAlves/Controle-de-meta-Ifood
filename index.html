@@ -30,7 +30,10 @@ form button{margin-top:11px}.hint{font-size:.83rem;color:#718096;line-height:1.4
 .notice{padding:12px;border-radius:10px;background:#f0f5ff;color:#284579;font-size:.9rem;margin-top:12px;line-height:1.45}
 .empty{color:#7a8495;text-align:center;padding:20px 8px;border:1px dashed #dce2ec;border-radius:10px}
 dialog#debitUseDialog{width:min(560px,calc(100% - 28px));max-height:85vh;border:1px solid #dce2ec;border-radius:16px;padding:20px;box-shadow:0 18px 60px #17203340;color:#172033}
-dialog#debitUseDialog::backdrop{background:#10182899}
+dialog#debitUseDialog::backdrop,dialog.edit-dialog::backdrop{background:#10182899}
+dialog.edit-dialog{width:min(560px,calc(100% - 28px));max-height:85vh;border:1px solid #dce2ec;border-radius:16px;padding:20px;box-shadow:0 18px 60px #17203340;color:#172033}
+dialog.edit-dialog .fields{grid-template-columns:1fr 1fr}
+@media(max-width:600px){dialog.edit-dialog .fields{grid-template-columns:1fr}}
 .debit-use-row{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e7ebf2}
 .debit-use-row label{display:flex;gap:8px;align-items:flex-start;margin:0;color:#25324a}
 .debit-use-row input[type=checkbox]{width:auto;margin:3px 0 0}
@@ -186,6 +189,8 @@ dialog#debitUseDialog::backdrop{background:#10182899}
       <h2 class="section-gap">Suas contas — ordem de prioridade</h2>
       <p class="hint">Use as setas para mudar a prioridade. Os próximos ganhos serão distribuídos seguindo esta ordem.</p>
       <div id="expenseList" class="list"></div>
+      <dialog id="editExpenseDialog" class="edit-dialog" aria-labelledby="editExpenseTitle"><h2 id="editExpenseTitle">Editar conta</h2><form id="editExpenseForm"><div class="fields"><div><label for="editExpenseName">Nome</label><input id="editExpenseName" required maxlength="70"></div><div><label for="editExpenseAmount">Valor (R$)</label><input id="editExpenseAmount" required type="number" min="0.01" step="0.01"></div><div><label for="editExpenseDate">Data limite</label><input id="editExpenseDate" required type="date"></div></div><p class="hint" id="editExpenseHint"></p><div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="editExpenseDialog">Cancelar</button><button type="submit">Salvar conta</button></div></form></dialog>
+      <dialog id="editIncomeDialog" class="edit-dialog" aria-labelledby="editIncomeTitle"><h2 id="editIncomeTitle">Editar ganho</h2><form id="editIncomeForm"><div class="fields"><div><label for="editIncomeAmount">Valor (R$)</label><input id="editIncomeAmount" required type="number" min="0.01" step="0.01"></div><div><label for="editIncomeDate">Data</label><input id="editIncomeDate" required type="date"></div><div style="grid-column:1/-1"><label for="editIncomeDescription">Descrição</label><input id="editIncomeDescription" maxlength="70"></div></div><p class="hint" id="editIncomeHint">Ao salvar, os abatimentos deste ganho serão recalculados nas contas.</p><div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="editIncomeDialog">Cancelar</button><button type="submit">Salvar ganho</button></div></form></dialog>
       <dialog id="debitUseDialog" aria-labelledby="debitUseTitle">
         <h2 id="debitUseTitle">Abater valor reservado</h2>
         <p class="hint" id="debitUseIntro"></p>
@@ -213,6 +218,8 @@ const KEY='meta_gastos_v1';
 let data={expenses:[],incomes:[],workSessions:[]};
 let storageAvailable=true;
 let editingWorkId=null;
+let editingExpenseId=null;
+let editingIncomeId=null;
 let pendingManualPaymentExpenseId=null;
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const parseDate=s=>new Date(s+'T00:00:00');
@@ -346,7 +353,7 @@ function renderExpenses(){
    const rem=remaining(e),paidShown=e.manualPaid?Number(e.amount):Number(e.paid||0),pct=e.amount?Math.min(100,paidShown/e.amount*100):0;
    const late=rem>0.004&&daysUntil(e.due)===0&&parseDate(e.due)<todayDate();
    const regular=ordered().filter(x=>x.kind!=='unique-debit'),idx=regular.findIndex(x=>x.id===e.id);
-   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId||e.manualPaid?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(paidShown)} pago de ${money(e.amount)} · falta ${money(rem)}${e.manualPaid?' · marcada manualmente como paga':''}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId||e.manualPaid?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="secondary" data-toggle-manual-paid="${e.id}" ${e.settledByDebitId?'disabled':''}>${e.manualPaid?'Desfazer marcação':e.settledByDebitId?'Paga e protegida':'Marcar como paga'}</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
+   return `<div class="item"><div><strong>${esc(e.name)}</strong><small>Vence: ${e.due?fmtDate(e.due):'Sem data'} · ${rem>0.004?(late?'Vencida':daysUntil(e.due)+' dia(s) restante(s)'):(e.settledByDebitId||e.manualPaid?'Paga':'Quitada')}</small><div class="progress"><i style="width:${pct}%"></i></div><small>${money(paidShown)} pago de ${money(e.amount)} · falta ${money(rem)}${e.manualPaid?' · marcada manualmente como paga':''}</small></div><div style="text-align:right"><div class="amount ${rem<=0.004?'paid':''}">${rem<=0.004?(e.settledByDebitId||e.manualPaid?'Paga':'Quitada'):money(rem)}</div><div class="item-actions"><button class="move" data-up="${e.id}" aria-label="Mover para cima" ${idx===0?'disabled':''}>↑</button><button class="move" data-down="${e.id}" aria-label="Mover para baixo" ${idx===regular.length-1?'disabled':''}>↓</button><button class="secondary" data-edit-expense="${e.id}">Editar</button><button class="secondary" data-toggle-manual-paid="${e.id}" ${e.settledByDebitId?'disabled':''}>${e.manualPaid?'Desfazer marcação':e.settledByDebitId?'Paga e protegida':'Marcar como paga'}</button><button class="danger" data-delete-expense="${e.id}">Excluir</button></div></div></div>`;
  }).join('');
 }
 function debitUsedAmount(debit){
@@ -435,7 +442,7 @@ function renderIncomes(){
  const il=document.getElementById('incomeList');
  il.innerHTML=data.incomes.length?data.incomes.slice().sort((a,b)=>(b.day||b.date||'').localeCompare(a.day||a.date||'')).map(x=>{
    const positive=Number(x.amount)>=0,reserve=Number(x.amount)<0&&x.debitKind==='reserved';
-   return `<div class="item"><div><strong class="${positive||reserve?'paid':''}">${reserve?'+':positive?'+':'−'}${money(Math.abs(Number(x.amount)))}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail|| (positive?'Ganho registrado':reserve?'Reserva para conta':'Gasto real'))}</small></div><div class="item-actions"><button class="danger" data-delete-income="${x.id}">Excluir</button></div></div>`;
+   return `<div class="item"><div><strong class="${positive||reserve?'paid':''}">${reserve?'+':positive?'+':'−'}${money(Math.abs(Number(x.amount)))}</strong><small>${x.day?fmtDate(x.day):new Date(x.date).toLocaleString('pt-BR')}</small><small>${esc(x.detail|| (positive?'Ganho registrado':reserve?'Reserva para conta':'Gasto real'))}</small></div><div class="item-actions">${positive?`<button class="secondary" data-edit-income="${x.id}">Editar</button>`:'' }<button class="danger" data-delete-income="${x.id}">Excluir</button></div></div>`;
  }).join(''):'<div class="empty">Nenhum lançamento registrado.</div>';
  const byDay={};data.incomes.forEach(x=>{const day=x.day||(x.date||'').slice(0,10);if(day)byDay[day]=round((byDay[day]||0)+incomeContribution(x))});
  const days=Object.keys(byDay).sort();
@@ -512,6 +519,54 @@ function moveExpense(id,delta){
  list.forEach((expense,index)=>{expense.order=index;});
  save();render();
 }
+function beginExpenseEdit(id){
+ const e=data.expenses.find(x=>x.id===id&&x.kind!=='unique-debit');if(!e)return;
+ if(e.settledByDebitId){alert('Esta conta foi quitada por um débito único e está protegida. Desfaça essa quitação antes de editar.');return}
+ editingExpenseId=id;
+ document.getElementById('editExpenseName').value=e.name||'';
+ document.getElementById('editExpenseAmount').value=Number(e.amount).toFixed(2);
+ document.getElementById('editExpenseDate').value=e.due||'';
+ document.getElementById('editExpenseHint').textContent='Já pago: '+money(e.paid||0)+'. O novo valor não pode ficar abaixo do que já foi pago.';
+ document.getElementById('editExpenseDialog').showModal();
+}
+document.getElementById('editExpenseForm').addEventListener('submit',ev=>{
+ ev.preventDefault();const e=data.expenses.find(x=>x.id===editingExpenseId);if(!e)return;
+ const amount=round(document.getElementById('editExpenseAmount').value),name=document.getElementById('editExpenseName').value.trim(),due=document.getElementById('editExpenseDate').value;
+ if(!name||amount<=0||!due)return;
+ if(amount+0.004<Number(e.paid||0)){alert('O novo valor não pode ser menor que '+money(e.paid||0)+' já pago nesta conta.');return}
+ const oldAmount=Number(e.amount||0);e.name=name;e.amount=amount;e.due=due;
+ if(e.manualPaid){e.paid=amount;e.manualPaidPriorPaid=Math.min(amount,Number(e.manualPaidPriorPaid||0))}
+ save();document.getElementById('editExpenseDialog').close();editingExpenseId=null;render();
+});
+function beginIncomeEdit(id){
+ const x=data.incomes.find(v=>v.id===id&&Number(v.amount)>0);if(!x)return;
+ const referenced=data.incomes.some(d=>Number(d.amount)<0&&Array.isArray(d.reversals)&&d.reversals.some(r=>r.incomeId===id));
+ const protectedAllocation=(x.allocations||[]).some(a=>{const e=data.expenses.find(z=>z.id===a.expenseId);return e&&(e.manualPaid||e.settledByDebitId)});
+ if(referenced||protectedAllocation){alert('Este ganho está ligado a estornos ou a uma conta protegida. Para evitar alterar pagamentos já confirmados, desfaça primeiro esses vínculos.');return}
+ editingIncomeId=id;
+ document.getElementById('editIncomeAmount').value=Number(x.amount).toFixed(2);
+ document.getElementById('editIncomeDate').value=x.day||(x.date||'').slice(0,10);
+ document.getElementById('editIncomeDescription').value=x.name||x.detail||'';
+ document.getElementById('editIncomeDialog').showModal();
+}
+document.getElementById('editIncomeForm').addEventListener('submit',ev=>{
+ ev.preventDefault();const x=data.incomes.find(v=>v.id===editingIncomeId&&Number(v.amount)>0);if(!x)return;
+ const amount=round(document.getElementById('editIncomeAmount').value),day=document.getElementById('editIncomeDate').value,description=document.getElementById('editIncomeDescription').value.trim();
+ if(amount<=0||!day)return;
+ const oldAllocations=Array.isArray(x.allocations)?x.allocations:[];
+ for(const a of oldAllocations){const e=data.expenses.find(z=>z.id===a.expenseId);if(e)e.paid=round(Math.max(0,Number(e.paid||0)-Number(a.amount||0)))}
+ let left=amount,allocations=[],labels=[];
+ for(const e of ordered()){
+   if(e.kind==='unique-debit'||e.manualPaid||e.settledByDebitId)continue;
+   const rem=remaining(e);if(rem<=0.004)continue;
+   const used=round(Math.min(left,rem));e.paid=round(Number(e.paid||0)+used);left=round(left-used);
+   allocations.push({expenseId:e.id,amount:used});labels.push(e.name+': '+money(used));if(left<=0.004)break;
+ }
+ x.amount=amount;x.day=day;x.name=description;x.date=x.date||new Date().toISOString();x.allocations=allocations;
+ x.detail=labels.length?labels.join(' · ')+(left>0.004?' · saldo não alocado: '+money(left):''):'Nenhuma conta em aberto; valor não alocado.';
+ save();document.getElementById('editIncomeDialog').close();editingIncomeId=null;render();
+});
+document.querySelectorAll('[data-close-dialog]').forEach(btn=>btn.addEventListener('click',()=>document.getElementById(btn.dataset.closeDialog).close()));
 document.getElementById('expenseForm').addEventListener('submit',ev=>{
  ev.preventDefault();
  const name=document.getElementById('expenseName').value.trim(),amount=round(document.getElementById('expenseAmount').value),due=document.getElementById('expenseDate').value;
@@ -626,6 +681,8 @@ document.getElementById('incomeForm').addEventListener('submit',ev=>{
  render();
 });
 document.getElementById('expenseList').addEventListener('click',ev=>{
+ const editButton=ev.target.closest('[data-edit-expense]');
+ if(editButton){beginExpenseEdit(editButton.dataset.editExpense);return}
  const manualButton=ev.target.closest('[data-toggle-manual-paid]');
  if(manualButton){
    const id=manualButton.dataset.toggleManualPaid,e=data.expenses.find(x=>x.id===id);if(!e)return;
@@ -660,6 +717,8 @@ document.getElementById('expenseList').addEventListener('click',ev=>{
 });
 document.getElementById('debitList').addEventListener('click',()=>{});
 document.getElementById('incomeList').addEventListener('click',ev=>{
+ const editButton=ev.target.closest('[data-edit-income]');
+ if(editButton){beginIncomeEdit(editButton.dataset.editIncome);return}
  const id=ev.target.dataset.deleteIncome;if(!id)return;
  const x=data.incomes.find(i=>i.id===id);if(!x)return;
  if(Number(x.amount)<0&&Array.isArray(x.expenseUses)&&x.expenseUses.length){
